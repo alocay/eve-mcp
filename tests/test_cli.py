@@ -1,10 +1,17 @@
 from eve_mcp.__main__ import main
 
 
-def test_login_without_config_exits_2(capsys):
+def test_login_with_placeholder_client_id_exits_2(capsys, monkeypatch):
+    from eve_mcp import config
+
+    monkeypatch.setattr(config, "DEFAULT_CLIENT_ID", config.PLACEHOLDER_CLIENT_ID)
     assert main(["login"]) == 2
-    err = capsys.readouterr().err
-    assert "client_id" in err and "user_agent_contact" in err
+    assert "shared EVE app client ID is not set" in capsys.readouterr().err
+
+
+def test_whoami_works_without_any_config(capsys):
+    assert main(["whoami", "--offline"]) == 0
+    assert "No characters logged in" in capsys.readouterr().out
 
 
 def test_whoami_lists_characters_without_tokens(tmp_path, monkeypatch, capsys):

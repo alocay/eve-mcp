@@ -11,6 +11,13 @@ from pathlib import Path
 from eve_mcp import __version__
 
 CALLBACK_URL = "http://localhost:8765/callback"
+
+# The shared EVE application owned by the project. PKCE public client: the ID is public by design and there is
+# no client secret. Replace the placeholder with the registered app's client ID before release.
+PLACEHOLDER_CLIENT_ID = "REPLACE_WITH_SHARED_APP_CLIENT_ID"
+DEFAULT_CLIENT_ID = PLACEHOLDER_CLIENT_ID
+# ESI asks for a way to reach the application's developer.
+DEFAULT_CONTACT = "https://github.com/alocay/eve-mcp"
 DEFAULT_COMPATIBILITY_DATE = "2026-12-01"
 
 SCOPES: tuple[str, ...] = (
@@ -62,25 +69,20 @@ class Config:
     home: Path = field(default_factory=lambda: home_dir())
     path: Path = field(default_factory=lambda: home_dir() / "config.toml")
 
+    def effective_client_id(self) -> str:
+        """Env/config override, else the shared app's built-in client ID (looked up at call time)."""
+        return self.client_id or DEFAULT_CLIENT_ID
+
+    def client_id_is_placeholder(self) -> bool:
+        return self.effective_client_id() == PLACEHOLDER_CLIENT_ID
+
     def user_agent(self) -> str:
-        contact = self.user_agent_contact or "no contact configured"
-        parts = [contact]
+        parts = [self.user_agent_contact or f"+{DEFAULT_CONTACT}"]
         if self.default_character:
-            parts.append(f"+character:{self.default_character}")
+            parts.append(f"character:{self.default_character}")
         major_minor = ".".join(__version__.split(".")[:2])
         return f"eve-mcp/{major_minor} ({'; '.join(parts)})"
 
-    def require_ready(self) -> None:
-        missing = []
-        if not self.client_id:
-            missing.append("client_id")
-        if not self.user_agent_contact:
-            missing.append("user_agent_contact")
-        if missing:
-            raise ConfigError(
-                f"Missing {', '.join(missing)} in {self.path} "
-                "(or set EVE_MCP_CLIENT_ID / EVE_MCP_CONTACT). See README setup."
-            )
 
 
 def home_dir() -> Path:

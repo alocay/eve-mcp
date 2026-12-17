@@ -50,7 +50,7 @@ def open_static(cfg: Config):
 def build_services(cfg: Config) -> Services:
     http = httpx.AsyncClient(timeout=httpx.Timeout(30.0))
     store = default_token_store(cfg.home)
-    sso = SsoClient(cfg.client_id, http, cfg.user_agent())
+    sso = SsoClient(cfg.effective_client_id(), http, cfg.user_agent())
     provider = LocalCharacterProvider(cfg, store, sso)
     esi = EsiClient(
         cfg.user_agent(),

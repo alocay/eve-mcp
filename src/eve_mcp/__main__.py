@@ -10,7 +10,7 @@ import sys
 import httpx
 
 from eve_mcp.auth.tokens import default_token_store
-from eve_mcp.config import ConfigError, load_config
+from eve_mcp.config import load_config
 from eve_mcp.logging_setup import configure_logging
 
 log = logging.getLogger("eve_mcp")
@@ -26,7 +26,7 @@ async def _login(cfg, no_browser: bool, timeout: float) -> int:
 
     store = default_token_store(cfg.home)
     async with httpx.AsyncClient(timeout=30) as http:
-        sso = SsoClient(cfg.client_id, http, cfg.user_agent())
+        sso = SsoClient(cfg.effective_client_id(), http, cfg.user_agent())
 
         def announce(url: str) -> None:
             print("Opening your browser for EVE login. If it does not open, visit:\n" + url)
@@ -61,7 +61,7 @@ async def _whoami(cfg, offline: bool) -> int:
             from eve_mcp.auth.sso import SsoClient
 
             async with httpx.AsyncClient(timeout=30) as http:
-                prov = LocalCharacterProvider(cfg, store, SsoClient(cfg.client_id, http, cfg.user_agent()))
+                prov = LocalCharacterProvider(cfg, store, SsoClient(cfg.effective_client_id(), http, cfg.user_agent()))
                 try:
                     scopes = await prov.granted_scopes(c.id)
                     print("  scopes: " + ", ".join(sorted(scopes)))
@@ -101,11 +101,11 @@ def main(argv: list[str] | None = None) -> int:
 
     configure_logging("WARNING" if args.cmd != "serve" else args.log_level)
     cfg = load_config()
-    try:
-        if args.cmd in ("login", "serve", "sde"):
-            cfg.require_ready()
-    except ConfigError as exc:
-        _err(str(exc))
+    if args.cmd == "login" and cfg.client_id_is_placeholder():
+        _err(
+            "The shared EVE app client ID is not set in this build. Set EVE_MCP_CLIENT_ID or client_id in "
+            f"{cfg.path} to your own EVE application's client ID."
+        )
         return 2
 
     if args.cmd == "login":
