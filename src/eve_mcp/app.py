@@ -1,0 +1,20 @@
+"""Build the MCP server from a Services container (shared by all transports)."""
+
+from __future__ import annotations
+
+from mcp.server.mcpserver import MCPServer
+
+from eve_mcp.services import Services
+from eve_mcp.tools import register_tools
+
+INSTRUCTIONS = """Read-only access to an EVE Online character's assets, wallet, market orders,
+industry jobs, fittings and more, plus public market data and static blueprint data.
+Names or IDs are accepted everywhere; every ID in output is shown with its name.
+Authenticated tools take an optional `character` (defaults to the configured character).
+Nothing here can change anything in game."""
+
+
+def build_app(services: Services) -> MCPServer:
+    mcp = MCPServer("eve-mcp", instructions=INSTRUCTIONS)
+    register_tools(mcp, services)
+    return mcp
