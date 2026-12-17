@@ -20,7 +20,15 @@ def register(mcp, svc: Services) -> None:
             "Characters: " + (", ".join(f"{c.name} ({c.id})" for c in chars) if chars else "none logged in"),
         ]
         meta = svc.static.meta() if svc.static is not None else None
-        lines.append(f"Game data: build {meta.build_number} ({meta.release})" if meta else "Game data: not installed")
+        sde = getattr(svc, "sde_state", None)
+        if meta:
+            lines.append(f"Game data: build {meta.build_number} ({meta.release})")
+        elif sde is not None and sde.status == "downloading":
+            lines.append("Game data: downloading (first run, about a minute)")
+        elif sde is not None and sde.status == "failed":
+            lines.append(f"Game data: download failed ({sde.detail})")
+        else:
+            lines.append("Game data: not installed")
         st = getattr(svc.login, "state", None)
         if st is not None and st.status == "pending":
             lines.append("Login: waiting for you to finish in the browser")

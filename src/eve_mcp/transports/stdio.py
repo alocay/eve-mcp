@@ -20,17 +20,22 @@ from eve_mcp.config import Config
 from eve_mcp.core.names import NameResolver
 from eve_mcp.esi.client import EsiClient
 from eve_mcp.services import AppSettings, Services
+from eve_mcp.static.autoinstall import SdeState
 
 log = logging.getLogger(__name__)
 
 
-async def _stale_check(services: Services) -> None:
-    if services.static is None:
-        services.sde_notice = None
-        return
+async def _static_startup(cfg: Config, services: Services) -> None:
+    """Install game data if missing (background, first run); otherwise check whether it is outdated."""
+    from eve_mcp.static.autoinstall import ensure_static
     from eve_mcp.static.updater import check_stale
 
-    async with httpx.AsyncClient(timeout=15) as http:
+    headers = {"User-Agent": cfg.user_agent()}
+    if services.static is None:
+        async with httpx.AsyncClient(timeout=httpx.Timeout(120.0), headers=headers) as http:
+            await ensure_static(cfg, services, http)
+        return
+    async with httpx.AsyncClient(timeout=15, headers=headers) as http:
         services.sde_notice = await check_stale(http, services.static)
 
 
@@ -75,6 +80,7 @@ def build_services(cfg: Config) -> Services:
         data_dir=cfg.home,
         token_storage=getattr(store, "kind", type(store).__name__),
         login=LoginManager(cfg, store, sso),
+        sde_state=SdeState("installed") if static is not None else SdeState("missing"),
     )
 
 
@@ -94,7 +100,7 @@ def run_stdio(cfg: Config) -> None:
 
     @contextlib.asynccontextmanager
     async def lifespan(_server):
-        task = asyncio.create_task(_stale_check(services))
+        task = asyncio.create_task(_static_startup(cfg, services))
         try:
             yield {}
         finally:

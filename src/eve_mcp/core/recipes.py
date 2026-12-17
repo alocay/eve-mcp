@@ -10,12 +10,12 @@ from eve_mcp.core.names import AmbiguousName, Named, UnknownName
 from eve_mcp.services import Services
 from eve_mcp.static.repository import BlueprintInfo
 
-NOT_INSTALLED = "Static data not installed: run `python -m eve_mcp sde update`"
+NOT_INSTALLED = "Game data not installed: run `eve-mcp sde update` in a terminal."
 
 
 class StaticMissing(ValueError):
-    def __init__(self):
-        super().__init__(NOT_INSTALLED)
+    def __init__(self, message: str = NOT_INSTALLED):
+        super().__init__(message)
 
 
 def material_qty(base: int, runs: int, me: int, bonus: float = 0.0) -> int:
@@ -29,7 +29,9 @@ def job_time(base_seconds: int, runs: int, te: int, time_bonus: float = 0.0) -> 
 
 def require_static(svc: Services):
     if svc.static is None:
-        raise StaticMissing()
+        from eve_mcp.static.autoinstall import unavailable_message
+
+        raise StaticMissing(unavailable_message(getattr(svc, "sde_state", None)))
     return svc.static
 
 

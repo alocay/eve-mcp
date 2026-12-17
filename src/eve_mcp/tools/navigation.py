@@ -7,6 +7,7 @@ from eve_mcp.format.tables import table
 from eve_mcp.services import Services
 from eve_mcp.tools._common import character_scope, tool
 from eve_mcp.tools.market import optional_character
+from eve_mcp.static.autoinstall import unavailable_message
 
 DANGER_KILLS = 5
 
@@ -39,7 +40,7 @@ def register(mcp, svc: Services) -> None:
             f"low-sec systems: {classes['low']}, null-sec systems: {classes['null']}."
         )
         if svc.static is None:
-            summary += "\n_Security status unavailable: run `python -m eve_mcp sde update` to install static data._"
+            summary += f"\n_Security status unavailable. {unavailable_message(svc.sde_state)}_"
         return summary + "\n\n" + table(["#", "System", "Sec", "Ship kills (1h)", "Pod kills (1h)", "Notes"], rows)
 
     @tool(mcp)

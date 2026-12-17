@@ -18,7 +18,7 @@ from eve_mcp.static.writer import SqliteWriter, schema_sql
 log = logging.getLogger(__name__)
 
 INDEX_URL = "https://sde.evetech.net/tranquility/latest/"
-OUTDATED = "SDE outdated (build {have}, latest {latest}): run `python -m eve_mcp sde update`"
+OUTDATED = "Game data outdated (build {have}, latest {latest}): run `eve-mcp sde update` in a terminal"
 
 
 async def _index(http: httpx.AsyncClient) -> dict:

@@ -45,3 +45,4 @@ class Services:
     data_dir: Path | None = None
     token_storage: str | None = None
     login: object | None = None  # LoginManager (local transports only)
+    sde_state: object | None = None  # static.autoinstall.SdeState

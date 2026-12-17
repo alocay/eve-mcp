@@ -11,6 +11,7 @@ from eve_mcp.core.names import STRUCTURE_MIN_ID, Named
 from eve_mcp.esi.errors import EsiForbidden
 from eve_mcp.format.tables import parse_dt
 from eve_mcp.services import Services
+from eve_mcp.static.autoinstall import unavailable_message
 
 Side = Literal["buy", "sell", "all"]
 PLEX_TYPE_ID = 44992
@@ -99,8 +100,8 @@ async def market_scope(svc: Services, region: str | None, station: str | None, c
         if reg is None:
             reg = await svc.names.resolve(region or svc.settings.default_region, ["region"], ch)
             note = (
-                f"Assumed {st.name} is in {reg.name} (static data not installed; "
-                "run `python -m eve_mcp sde update` so stations map to regions automatically)."
+                f"Assumed {st.name} is in {reg.name}: stations can't be mapped to regions without game data. "
+                + unavailable_message(getattr(svc, "sde_state", None))
             )
     elif st is None:
         reg = await svc.names.resolve(region or svc.settings.default_region, ["region"], ch)

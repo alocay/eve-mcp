@@ -46,3 +46,12 @@ async def test_server_status_reports_login_state(app, services):
     assert "Last login: failed (Login state mismatch)" in await call(app, "server_status")
     L.state = LoginState("pending", url="https://x")
     assert "Login: waiting for you to finish in the browser" in await call(app, "server_status")
+
+
+async def test_server_status_reports_download_state(app, services):
+    from eve_mcp.static.autoinstall import SdeState
+
+    services.sde_state = SdeState("downloading")
+    assert "Game data: downloading (first run, about a minute)" in await call(app, "server_status")
+    services.sde_state = SdeState("failed", "HTTP 503")
+    assert "Game data: download failed (HTTP 503)" in await call(app, "server_status")
