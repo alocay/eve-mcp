@@ -2,7 +2,7 @@
 
     python scripts/smoke.py --public                 # public/static tools only (no login needed)
     python scripts/smoke.py                          # every tool, using the default character
-    python scripts/smoke.py --structure 1022167642188  # also test a player-structure market
+    python scripts/smoke.py --structure <structure id>  # also test a player-structure market
     python scripts/smoke.py --lines 0                # print full outputs (default: first 15 lines)
 
 Ends with a summary: OK, WARN (a friendly error such as a missing scope), or FAIL (internal error).
