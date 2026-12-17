@@ -1,0 +1,137 @@
+"""CharacterProvider: which characters exist and how to get their access tokens.
+
+Tools depend only on the protocol. Local mode uses config + a TokenStore; a future
+hosted mode would map the authenticated MCP user to their own characters.
+"""
+
+from __future__ import annotations
+
+import asyncio
+import logging
+import time
+from dataclasses import dataclass
+from typing import Callable, Protocol
+
+from eve_mcp.auth.sso import InvalidGrant, SsoError, TokenSet
+from eve_mcp.config import Config
+
+log = logging.getLogger(__name__)
+
+LOGIN_HINT = "run `python -m eve_mcp login`"
+REFRESH_MARGIN = 60.0
+
+
+@dataclass(frozen=True)
+class Character:
+    id: int
+    name: str
+
+
+class NotLoggedIn(Exception):
+    def __init__(self, character_name: str, detail: str = ""):
+        self.character_name = character_name
+        msg = f"Login expired or missing for {character_name}: {LOGIN_HINT}"
+        super().__init__(msg + (f" ({detail})" if detail else ""))
+
+
+class MissingScope(Exception):
+    def __init__(self, character_name: str, scope: str):
+        self.scope = scope
+        super().__init__(f"{character_name}'s login lacks scope {scope}: {LOGIN_HINT} again")
+
+
+class CharacterNotFound(Exception):
+    def __init__(self, name: str, known: list[str]):
+        super().__init__(f'Unknown character "{name}". Known characters: {", ".join(known) or "none"}')
+
+
+class CharacterProvider(Protocol):
+    def list_characters(self) -> list[Character]: ...
+
+    def get_character(self, name: str | None) -> Character: ...
+
+    async def get_access_token(self, character_id: int) -> str: ...
+
+    async def granted_scopes(self, character_id: int) -> frozenset[str]: ...
+
+
+class SsoLike(Protocol):
+    async def refresh(self, refresh_token: str) -> TokenSet: ...
+
+    async def verify(self, access_token: str): ...
+
+
+class LocalCharacterProvider:
+    def __init__(self, cfg: Config, store, sso: SsoLike, clock: Callable[[], float] = time.time):
+        self.cfg = cfg
+        self.store = store
+        self.sso = sso
+        self.clock = clock
+        self._tokens: dict[int, TokenSet] = {}
+        self._scopes: dict[int, frozenset[str]] = {}
+        self._locks: dict[int, asyncio.Lock] = {}
+
+    def list_characters(self) -> list[Character]:
+        return [Character(c.id, c.name) for c in self.cfg.characters]
+
+    def get_character(self, name: str | None) -> Character:
+        chars = self.list_characters()
+        if not chars:
+            raise NotLoggedIn(name or "your character", "no characters configured")
+        if not name:
+            name = self.cfg.default_character
+            if not name:
+                return chars[0]
+        if str(name).isdigit():
+            for c in chars:
+                if c.id == int(name):
+                    return c
+        for c in chars:
+            if c.name.lower() == str(name).strip().lower():
+                return c
+        raise CharacterNotFound(str(name), [c.name for c in chars])
+
+    def _name(self, character_id: int) -> str:
+        for c in self.cfg.characters:
+            if c.id == character_id:
+                return c.name
+        return str(character_id)
+
+    async def get_access_token(self, character_id: int) -> str:
+        lock = self._locks.setdefault(character_id, asyncio.Lock())
+        async with lock:
+            ts = self._tokens.get(character_id)
+            if ts is not None and ts.expires_at - self.clock() > REFRESH_MARGIN:
+                return ts.access_token
+            name = self._name(character_id)
+            refresh = self.store.get_refresh(character_id)
+            if not refresh:
+                raise NotLoggedIn(name)
+            try:
+                ts = await self.sso.refresh(refresh)
+            except InvalidGrant:
+                raise NotLoggedIn(name, "EVE rejected the stored login") from None
+            except SsoError as exc:
+                raise NotLoggedIn(name, str(exc)) from None
+            # Persist rotation before anything else can fail.
+            if ts.refresh_token and ts.refresh_token != refresh:
+                self.store.set_refresh(character_id, ts.refresh_token)
+            try:
+                ident = await self.sso.verify(ts.access_token)
+            except SsoError as exc:
+                raise NotLoggedIn(name, str(exc)) from None
+            if ident.character_id != character_id:
+                raise NotLoggedIn(name, "token belongs to a different character")
+            self._tokens[character_id] = ts
+            self._scopes[character_id] = ident.scopes
+            return ts.access_token
+
+    async def granted_scopes(self, character_id: int) -> frozenset[str]:
+        if character_id not in self._scopes:
+            await self.get_access_token(character_id)
+        return self._scopes.get(character_id, frozenset())
+
+
+async def require_scope(provider: CharacterProvider, character: Character, scope: str) -> None:
+    if scope not in await provider.granted_scopes(character.id):
+        raise MissingScope(character.name, scope)

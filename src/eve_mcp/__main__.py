@@ -1,0 +1,134 @@
+"""Command line: login, logout, whoami, serve, sde."""
+
+from __future__ import annotations
+
+import argparse
+import asyncio
+import logging
+import sys
+
+import httpx
+
+from eve_mcp.auth.tokens import default_token_store
+from eve_mcp.config import ConfigError, load_config
+from eve_mcp.logging_setup import configure_logging
+
+log = logging.getLogger("eve_mcp")
+
+
+def _err(msg: str) -> None:
+    print(msg, file=sys.stderr)
+
+
+async def _login(cfg, no_browser: bool) -> int:
+    from eve_mcp.auth.login_flow import run_login
+    from eve_mcp.auth.sso import SsoClient, SsoError
+
+    store = default_token_store(cfg.home)
+    async with httpx.AsyncClient(timeout=30) as http:
+        sso = SsoClient(cfg.client_id, http, cfg.user_agent())
+
+        def announce(url: str) -> None:
+            print("Opening your browser for EVE login. If it does not open, visit:\n" + url)
+
+        opener = (lambda u: True) if no_browser else None
+        try:
+            kwargs = {"announce": announce}
+            if opener:
+                kwargs["open_browser"] = opener
+            ident = await run_login(cfg, store, sso, **kwargs)
+        except SsoError as exc:
+            _err(f"Login failed: {exc}")
+            return 1
+    print(f"Logged in as {ident.name} ({ident.character_id}); {len(ident.scopes)} scopes granted.")
+    print(f"Refresh token stored in: {getattr(store, 'kind', type(store).__name__)}")
+    return 0
+
+
+async def _whoami(cfg, offline: bool) -> int:
+    store = default_token_store(cfg.home)
+    print(f"Config: {cfg.path}")
+    print(f"Token storage: {getattr(store, 'kind', type(store).__name__)}")
+    if not cfg.characters:
+        print("No characters logged in. Run `python -m eve_mcp login`.")
+        return 0
+    for c in cfg.characters:
+        default = " [default]" if cfg.default_character == c.name else ""
+        has = "yes" if store.get_refresh(c.id) else "no"
+        print(f"- {c.name} ({c.id}){default}: stored login: {has}")
+        if not offline and has == "yes":
+            from eve_mcp.auth.provider import LocalCharacterProvider, NotLoggedIn
+            from eve_mcp.auth.sso import SsoClient
+
+            async with httpx.AsyncClient(timeout=30) as http:
+                prov = LocalCharacterProvider(cfg, store, SsoClient(cfg.client_id, http, cfg.user_agent()))
+                try:
+                    scopes = await prov.granted_scopes(c.id)
+                    print("  scopes: " + ", ".join(sorted(scopes)))
+                except NotLoggedIn as exc:
+                    print(f"  {exc}")
+    return 0
+
+
+def _logout(cfg, name: str | None) -> int:
+    store = default_token_store(cfg.home)
+    targets = [c for c in cfg.characters if name is None or c.name.lower() == name.lower()]
+    if not targets:
+        _err(f"No matching character in {cfg.path}")
+        return 1
+    for c in targets:
+        store.delete(c.id)
+        print(f"Removed stored login for {c.name}")
+    return 0
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m eve_mcp", description="Read-only EVE ESI MCP server")
+    sub = parser.add_subparsers(dest="cmd", required=True)
+    p_login = sub.add_parser("login", help="log in a character via EVE SSO (opens browser)")
+    p_login.add_argument("--no-browser", action="store_true", help="print the URL instead of opening a browser")
+    p_logout = sub.add_parser("logout", help="delete stored login(s)")
+    p_logout.add_argument("--character")
+    p_who = sub.add_parser("whoami", help="show configured characters and granted scopes")
+    p_who.add_argument("--offline", action="store_true", help="do not contact EVE SSO")
+    p_serve = sub.add_parser("serve", help="run the MCP server")
+    p_serve.add_argument("--transport", choices=["stdio", "http"], default="stdio")
+    p_sde = sub.add_parser("sde", help="static data (SDE) commands")
+    p_sde.add_argument("action", choices=["update", "status"])
+    p_serve.add_argument("--log-level", default="INFO")
+    args = parser.parse_args(argv)
+
+    configure_logging("WARNING" if args.cmd != "serve" else args.log_level)
+    cfg = load_config()
+    try:
+        if args.cmd in ("login", "serve", "sde"):
+            cfg.require_ready()
+    except ConfigError as exc:
+        _err(str(exc))
+        return 2
+
+    if args.cmd == "login":
+        return asyncio.run(_login(cfg, args.no_browser))
+    if args.cmd == "whoami":
+        return asyncio.run(_whoami(cfg, args.offline))
+    if args.cmd == "logout":
+        return _logout(cfg, args.character)
+    if args.cmd == "serve":
+        if args.transport == "http":
+            from eve_mcp.transports.http import run_http
+
+            run_http(cfg)
+            return 0
+        from eve_mcp.transports.stdio import run_stdio
+
+        run_stdio(cfg)
+        return 0
+    if args.cmd == "sde":
+        from eve_mcp.static.updater import cli as sde_cli
+
+        return asyncio.run(sde_cli(cfg, args.action))
+    return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
