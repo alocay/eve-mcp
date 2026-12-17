@@ -79,3 +79,10 @@ def test_no_subcommand_means_serve(monkeypatch):
     monkeypatch.setattr("eve_mcp.transports.stdio.run_stdio", lambda cfg: seen.setdefault("ran", True))
     assert main([]) == 0
     assert seen == {"ran": True}
+
+
+def test_install_subcommand_delegates(monkeypatch):
+    seen = {}
+    monkeypatch.setattr("eve_mcp.install.installer.run_install", lambda argv: seen.setdefault("argv", argv) and 0)
+    assert main(["install", "--list", "--client", "cursor"]) == 0
+    assert seen["argv"] == ["--list", "--client", "cursor"]

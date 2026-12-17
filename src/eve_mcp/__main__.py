@@ -85,6 +85,12 @@ def _logout(cfg, name: str | None) -> int:
 def main(argv: list[str] | None = None) -> int:
     from eve_mcp import __version__
 
+    argv = sys.argv[1:] if argv is None else argv
+    if argv[:1] == ["install"]:  # has its own options; see eve_mcp.install.installer
+        from eve_mcp.install import installer
+
+        return installer.run_install(argv[1:])
+
     parser = argparse.ArgumentParser(prog="eve-mcp", description="Read-only EVE ESI MCP server")
     parser.add_argument("--version", action="version", version=f"eve-mcp {__version__}")
     sub = parser.add_subparsers(dest="cmd")
@@ -95,6 +101,7 @@ def main(argv: list[str] | None = None) -> int:
     p_logout.add_argument("--character")
     p_who = sub.add_parser("whoami", help="show configured characters and granted scopes")
     p_who.add_argument("--offline", action="store_true", help="do not contact EVE SSO")
+    sub.add_parser("install", help="add eve-mcp to your MCP clients (see: eve-mcp install --help)")
     p_serve = sub.add_parser("serve", help="run the MCP server")
     p_serve.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     p_sde = sub.add_parser("sde", help="static data (SDE) commands")
