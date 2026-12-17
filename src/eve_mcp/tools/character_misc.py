@@ -74,19 +74,33 @@ def register(mcp, svc: Services) -> None:
         character: str | None = None,
     ) -> str:
         """A corporation's LP store offers ranked by ISK per LP, using current best sell prices at a hub
-        (default Jita 4-4): (reward value − ISK cost − required items) / LP cost."""
+        (default Jita 4-4): (reward value − ISK cost − required items) / LP cost. Offers are ranked by an
+        estimate from CCP's average prices, then the top ones are priced exactly at the hub."""
         ch = optional_character(svc, character)
         corp = await svc.names.resolve(corporation, ["corporation"], ch)
         scope = await m.market_scope(svc, region, station, ch)
-        offers = await cm.lp_offers(svc, corp.id, scope, ch, filter_name)
+        res = await cm.lp_offers(svc, corp.id, scope, ch, filter_name, limit)
+        shown = res.ranked[:limit]
         rows = [
             [f"{o.quantity} × {o.type}", num(o.lp_cost), isk(o.isk_cost),
              ", ".join(f"{q} × {t}" for t, q in o.required) or "—",
              num(round(o.isk_per_lp)) if o.isk_per_lp is not None else "no market"]
-            for o in offers
+            for o in shown
         ]
-        head = f"{corp} LP store: {len(offers)} offers, priced at {scope.label()} (best sell)."
-        return head + "\n\n" + table(["Reward", "LP", "ISK cost", "Required items", "ISK/LP"], rows, limit=limit)
+        total = len(res.ranked) + res.lower
+        head = (f"{corp} LP store: {total} offers. Ranked by estimate from CCP average prices; the top offers "
+                f"are priced exactly at {scope.label()} (best sell), and the ISK/LP shown is exact.")
+        notes = []
+        hidden = total - len(shown)
+        if hidden:
+            no_mkt = sum(1 for o in res.ranked[limit:] if o.isk_per_lp is None)
+            extra = f"; {no_mkt} of them have no market price" if no_mkt else ""
+            notes.append(f"_{hidden} more offers rank lower{extra}. Raise limit or narrow with filter_name._")
+        if res.unpriced_types:
+            notes.append(f"_{res.unpriced_types} item types were not priced (limit {cm.LP_MAX_PRICED_TYPES}); "
+                         "offers needing them show as no market. Narrow with filter_name._")
+        tail = ("\n\n" + "\n".join(notes)) if notes else ""
+        return head + "\n\n" + table(["Reward", "LP", "ISK cost", "Required items", "ISK/LP"], rows) + tail
 
     @tool(mcp)
     async def get_skill_queue(character: str | None = None) -> str:
