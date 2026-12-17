@@ -1,5 +1,7 @@
 # eve-mcp
 
+<!-- mcp-name: io.github.alocay/eve-mcp -->
+
 A small, local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets any MCP-capable
 AI agent or app see your EVE Online character's industry, trading and logistics data, plus public
 market data — through CCP's official ESI API.

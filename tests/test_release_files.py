@@ -1,0 +1,49 @@
+"""Release metadata must agree with the package version and the registry's rules."""
+
+import json
+import re
+import tomllib
+from pathlib import Path
+
+from eve_mcp import __version__
+
+ROOT = Path(__file__).parent.parent
+NAME = "io.github.alocay/eve-mcp"
+
+
+def test_server_json_matches_package():
+    s = json.loads((ROOT / "server.json").read_text(encoding="utf-8"))
+    assert s["$schema"] == "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json"
+    assert s["name"] == NAME and s["version"] == __version__
+    assert len(s["description"]) <= 100
+    (pkg,) = s["packages"]
+    assert pkg == {"registryType": "pypi", "identifier": "eve-mcp", "version": __version__, "transport": {"type": "stdio"}}
+
+
+def test_readme_has_mcp_name_marker():
+    assert re.search(rf"<!-- mcp-name: {re.escape(NAME)} -->", (ROOT / "README.md").read_text(encoding="utf-8"))
+
+
+def test_bundle_runs_this_release_via_uv():
+    m = json.loads((ROOT / "mcpb" / "manifest.json").read_text(encoding="utf-8"))
+    assert m["manifest_version"] == "0.4" and m["version"] == __version__
+    assert m["server"]["type"] == "uv" and m["server"]["entry_point"] == "src/server.py"
+    assert m["server"]["mcp_config"]["args"] == ["run", "--directory", "${__dirname}", "src/server.py"]
+    assert m["author"]["name"] and len(m["description"]) <= 100
+    deps = tomllib.loads((ROOT / "mcpb" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
+    assert deps == [f"eve-mcp=={__version__}"]
+    assert "main([\"serve\"])" in (ROOT / "mcpb" / "src" / "server.py").read_text(encoding="utf-8")
+
+
+def test_release_workflow_checks_tag_and_uses_trusted_publishing():
+    wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "tags:" in wf and "v*" in wf
+    assert "id-token: write" in wf and "pypa/gh-action-pypi-publish@release/v1" in wf
+    assert "mcp-publisher login github-oidc" in wf and "mcpb pack" in wf
+    assert "__version__" in wf  # tag must equal the package version
+
+
+def test_ci_runs_on_three_oses():
+    wf = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
+    for os_name in ("ubuntu-latest", "windows-latest", "macos-latest"):
+        assert os_name in wf
