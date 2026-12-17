@@ -204,8 +204,6 @@ structure aliases work as station names.
 
 Live smoke test against real ESI (public tools only, no login needed): `python scripts/smoke.py --public`.
 
-Design: `docs/superpowers/specs/2026-12-17-eve-mcp-design.md`.
-
 ### Hosted mode (not built)
 
 The tool layer is separated from the transport so a remote MCP server can be added later:

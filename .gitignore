@@ -7,3 +7,6 @@ __pycache__/
 .superpowers/
 dist/
 build/
+
+# Local development notes (design/plan docs, agent workspaces) - never committed
+docs/superpowers/
