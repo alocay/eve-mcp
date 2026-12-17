@@ -19,13 +19,35 @@ def bp_label(bp: a.Blueprint | None) -> str:
 def register(mcp, svc: Services) -> None:
     @tool(mcp)
     async def get_assets(
-        filter_name: str | None = None, location: str | None = None, limit: int = 50, character: str | None = None
+        filter_name: str | None = None,
+        location: str | None = None,
+        category: str | None = None,
+        group: str | None = None,
+        limit: int = 50,
+        character: str | None = None,
     ) -> str:
-        """Your items grouped by station/structure: name, quantity, container, blueprint copy runs.
-        `filter_name` matches item names (substring); `location` matches station/structure/system names."""
+        """Your items grouped by station/structure: name, quantity, container, blueprint copy runs, volume.
+        `filter_name` matches item names (substring); `location` matches station/structure/system names;
+        `category` / `group` filter by item category or group (e.g. "Ship", "Mineral"; needs static data)."""
         ch = await character_scope(svc, character, a.ASSETS_SCOPE)
         rows = await a.assets(svc, ch)
         total = len(rows)
+        notes: list[str] = []
+        static = svc.static
+        if (category or group) and static is None:
+            notes.append("_category/group filters need static data: run `python -m eve_mcp sde update`._")
+        elif category or group:
+            allowed = static.type_ids_in(category=category, group=group)
+            rows = [r for r in rows if r.type.id in allowed]
+
+        def m3(r: a.AssetRow) -> float | None:
+            if static is None:
+                return None
+            info = static.get_type(r.type.id)
+            if info is None:
+                return None
+            per = (info.volume if r.singleton else (info.packaged_volume or info.volume)) or 0.0
+            return per * r.quantity
         if filter_name:
             f = filter_name.lower()
             rows = [r for r in rows if f in r.type.name.lower()]
@@ -33,9 +55,11 @@ def register(mcp, svc: Services) -> None:
             lf = location.lower()
             rows = [r for r in rows if lf in r.location.name.lower()]
         locations = sorted({r.location for r in rows}, key=lambda n: n.name.lower())
-        filt = " matching filters" if (filter_name or location) else ""
+        filt = " matching filters" if (filter_name or location or category or group) else ""
         summary = f"{ch.name}: {num(total)} item stacks; {num(len(rows))}{filt} in {len(locations)} locations."
-        parts = [summary]
+        if static is not None:
+            summary += f" Total volume {num(round(sum(m3(r) or 0 for r in rows), 2))} m³."
+        parts = [summary] + notes
         shown = 0
         for loc in locations:
             if shown >= limit:
@@ -43,9 +67,11 @@ def register(mcp, svc: Services) -> None:
             loc_rows = [r for r in rows if r.location == loc]
             take = loc_rows[: limit - shown]
             shown += len(take)
+            headers = ["Item", "Qty", "Where", "Blueprint"] + (["Volume"] if static is not None else [])
             body = table(
-                ["Item", "Qty", "Where", "Blueprint"],
+                headers,
                 [[str(r.type), num(r.quantity), f"in {r.container} ({r.flag})" if r.container else r.flag, bp_label(r.blueprint)]
+                 + ([f"{num(round(m3(r) or 0, 2))} m³"] if static is not None else [])
                  for r in take],
             )
             parts.append(f"### {loc} — {num(len(loc_rows))} stacks\n\n{body}")
