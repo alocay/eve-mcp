@@ -12,6 +12,7 @@ from pathlib import Path
 import httpx
 
 from eve_mcp.app import build_app
+from eve_mcp.auth.login_manager import LoginManager
 from eve_mcp.auth.provider import LocalCharacterProvider
 from eve_mcp.auth.sso import SsoClient
 from eve_mcp.auth.tokens import default_token_store
@@ -73,6 +74,7 @@ def build_services(cfg: Config) -> Services:
         settings=settings,
         data_dir=cfg.home,
         token_storage=getattr(store, "kind", type(store).__name__),
+        login=LoginManager(cfg, store, sso),
     )
 
 

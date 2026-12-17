@@ -19,7 +19,11 @@ from eve_mcp.config import Config
 
 log = logging.getLogger(__name__)
 
-LOGIN_HINT = "run `python -m eve_mcp login`"
+LOGIN_HINT = "ask me to log you in again (or run `eve-mcp login` in a terminal)"
+NOT_LOGGED_IN = (
+    "Not logged in yet. Ask me to log you in: I will open EVE's login page in your browser "
+    "(or run `eve-mcp login` in a terminal)."
+)
 REFRESH_MARGIN = 60.0
 
 
@@ -32,6 +36,9 @@ class Character:
 class NotLoggedIn(Exception):
     def __init__(self, character_name: str, detail: str = ""):
         self.character_name = character_name
+        if detail == "no characters configured":
+            super().__init__(NOT_LOGGED_IN)
+            return
         msg = f"Login expired or missing for {character_name}: {LOGIN_HINT}"
         super().__init__(msg + (f" ({detail})" if detail else ""))
 
@@ -39,7 +46,7 @@ class NotLoggedIn(Exception):
 class MissingScope(Exception):
     def __init__(self, character_name: str, scope: str):
         self.scope = scope
-        super().__init__(f"{character_name}'s login lacks scope {scope}: {LOGIN_HINT} again")
+        super().__init__(f"{character_name}'s login lacks scope {scope}: {LOGIN_HINT}")
 
 
 class CharacterNotFound(Exception):
@@ -98,6 +105,20 @@ class LocalCharacterProvider:
         if self._reload_characters():
             return self.get_character(name)
         raise CharacterNotFound(str(name), [c.name for c in chars])
+
+    def logout(self, name: str | None) -> Character:
+        """Forget a character: delete its stored login and remove it from the config."""
+        from eve_mcp.config import save_characters
+
+        ch = self.get_character(name)
+        self.store.delete(ch.id)
+        self.invalidate(ch.id)
+        rest = [c for c in self.cfg.characters if c.id != ch.id]
+        default = None
+        if self.cfg.default_character and self.cfg.default_character.lower() == ch.name.lower():
+            default = rest[0].name if rest else ""
+        save_characters(self.cfg, rest, default=default)
+        return ch
 
     def _reload_characters(self) -> bool:
         """Pick up characters added by `login` while the server runs. True if the list changed."""

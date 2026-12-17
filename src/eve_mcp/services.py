@@ -44,3 +44,4 @@ class Services:
     sde_notice: str | None = None
     data_dir: Path | None = None
     token_storage: str | None = None
+    login: object | None = None  # LoginManager (local transports only)

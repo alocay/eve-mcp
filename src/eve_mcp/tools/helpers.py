@@ -22,14 +22,6 @@ ALL_CATEGORIES = [
 
 def register(mcp, svc: Services) -> None:
     @tool(mcp)
-    async def list_characters() -> str:
-        """List the EVE characters this server can read (logged in via `python -m eve_mcp login`)."""
-        chars = svc.provider.list_characters()
-        if not chars:
-            return "No characters logged in. Run `python -m eve_mcp login`."
-        return "Characters:\n" + "\n".join(f"- {c.name} ({c.id})" for c in chars)
-
-    @tool(mcp)
     async def resolve_ids(names: list[str], character: str | None = None) -> str:
         """Look up EVE IDs for names (items, systems, regions, stations, structures, corps, characters...).
         Usually unnecessary: every other tool accepts names directly."""

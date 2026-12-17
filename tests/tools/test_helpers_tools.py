@@ -18,9 +18,13 @@ async def test_tools_registered(app):
     } <= names
 
 
+LOCAL_STATE_TOOLS = {"login", "logout"}  # change stored logins on this computer, never the game
+
+
 async def test_tools_are_read_only(app):
     for t in await app.list_tools():
-        assert t.annotations is not None and t.annotations.read_only_hint is True, t.name
+        assert t.annotations is not None, t.name
+        assert t.annotations.read_only_hint is (t.name not in LOCAL_STATE_TOOLS), t.name
 
 
 async def test_list_characters(app):
@@ -56,7 +60,7 @@ async def test_tool_returns_login_hint_on_not_logged_in(app, provider):
     provider.get_access_token = boom
     provider.granted_scopes = boom
     out = await call(app, "get_wallet_balance")
-    assert "python -m eve_mcp login" in out
+    assert "log you in" in out
 
 
 async def test_http_transport_not_implemented():

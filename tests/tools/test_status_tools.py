@@ -34,3 +34,15 @@ async def test_server_status_with_game_data_installed(app, services):
     services.static = Static()
     out = await call(app, "server_status")
     assert "Game data: build 3857798 (20261217T111834Z)" in out
+
+
+async def test_server_status_reports_login_state(app, services):
+    from eve_mcp.auth.login_manager import LoginState
+
+    class L:
+        state = LoginState("failed", error="Login state mismatch")
+
+    services.login = L()
+    assert "Last login: failed (Login state mismatch)" in await call(app, "server_status")
+    L.state = LoginState("pending", url="https://x")
+    assert "Login: waiting for you to finish in the browser" in await call(app, "server_status")

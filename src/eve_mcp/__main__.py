@@ -50,7 +50,7 @@ async def _whoami(cfg, offline: bool) -> int:
     print(f"Config: {cfg.path}")
     print(f"Token storage: {getattr(store, 'kind', type(store).__name__)}")
     if not cfg.characters:
-        print("No characters logged in. Run `python -m eve_mcp login`.")
+        print("No characters logged in. Run `eve-mcp login`.")
         return 0
     for c in cfg.characters:
         default = " [default]" if cfg.default_character == c.name else ""

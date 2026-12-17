@@ -21,6 +21,13 @@ def register(mcp, svc: Services) -> None:
         ]
         meta = svc.static.meta() if svc.static is not None else None
         lines.append(f"Game data: build {meta.build_number} ({meta.release})" if meta else "Game data: not installed")
+        st = getattr(svc.login, "state", None)
+        if st is not None and st.status == "pending":
+            lines.append("Login: waiting for you to finish in the browser")
+        elif st is not None and st.status == "failed":
+            lines.append(f"Last login: failed ({st.error})")
+        elif st is not None and st.status == "succeeded":
+            lines.append(f"Last login: succeeded ({st.character})")
         if svc.sde_notice:
             lines.append(svc.sde_notice)
         return "\n".join(lines)

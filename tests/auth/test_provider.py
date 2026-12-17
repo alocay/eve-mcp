@@ -86,7 +86,7 @@ async def test_invalid_grant_becomes_not_logged_in():
     p, *_ = make(sso=FakeSso(clock, fail=InvalidGrant("x")), clock=clock)
     with pytest.raises(NotLoggedIn) as e:
         await p.get_access_token(DEX)
-    assert "python -m eve_mcp login" in str(e.value)
+    assert "log you in" in str(e.value)
     assert "Dexter Roark" in str(e.value)
 
 
@@ -109,7 +109,7 @@ async def test_missing_scope_message():
     with pytest.raises(MissingScope) as e:
         await require_scope(p, ch, "esi-search.search_structures.v1")
     msg = str(e.value)
-    assert "esi-search.search_structures.v1" in msg and "python -m eve_mcp login" in msg
+    assert "esi-search.search_structures.v1" in msg and "log you in" in msg
     await require_scope(p, ch, "esi-wallet.read_character_wallet.v1")
 
 
