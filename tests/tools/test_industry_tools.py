@@ -77,3 +77,19 @@ async def test_cost_indices_table(app, esi_mock):
     out = await call(app, "get_cost_indices", systems=["Jita", "Amamake"])
     assert "| Jita (30000142) | 5.12% |" in out
     assert "| Amamake (30002537) | 1.23% |" in out
+
+
+async def test_jobs_active_listed_before_history_even_when_limited(app, esi_mock):
+    old = [dict(JOBS[1], job_id=100 + i, end_date=f"2026-12-0{i + 1}T00:00:00Z") for i in range(5)]
+    ready = dict(JOBS[0], job_id=50, status="ready", end_date="2026-12-17T10:00:00Z")
+    esi_mock.get(f"{CH}/industry/jobs/").mock(return_value=httpx.Response(200, json=old + [JOBS[0], ready]))
+    esi_mock.get("/universe/structures/1035466617946/").mock(return_value=httpx.Response(200, json={"name": "Amamake - Tatara"}))
+    names_route(esi_mock, NAMES)
+    out = await call(app, "get_industry_jobs", include_completed=True, limit=2)
+    rows = [l for l in out.splitlines() if l.startswith("| ") and "---" not in l][1:]
+    assert len(rows) == 2
+    assert "| ready |" in rows[0]  # ready to deliver first
+    assert "| active |" in rows[1]
+    out = await call(app, "get_industry_jobs", include_completed=True, limit=10)
+    rows = [l for l in out.splitlines() if l.startswith("| ") and "---" not in l][1:]
+    assert "2026-12-05" in rows[2] and "2026-12-01" in rows[-1]  # history newest first

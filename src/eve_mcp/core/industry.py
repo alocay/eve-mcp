@@ -75,8 +75,11 @@ async def jobs(svc: Services, ch: Character, include_completed: bool) -> list[Jo
         )
         for r in raw
     ]
-    out.sort(key=lambda j: j.end)
-    return out
+    # Ready to deliver first, then running/paused (soonest finish first), then history (newest first).
+    rank = {"ready": 0, "active": 1, "paused": 1}
+    live = sorted((j for j in out if j.status in rank), key=lambda j: (rank[j.status], j.end))
+    done = sorted((j for j in out if j.status not in rank), key=lambda j: j.end, reverse=True)
+    return live + done
 
 
 async def adjusted_prices(svc: Services) -> dict[int, dict]:
