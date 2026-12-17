@@ -61,12 +61,14 @@ class FileTokenStore:
         return json.loads(self.path.read_text(encoding="utf-8") or "{}")
 
     def _save(self, data: dict[str, str]) -> None:
+        """Write to a user-only temp file in the same folder, then atomically replace the real file."""
         self.path.parent.mkdir(parents=True, exist_ok=True)
-        new = not self.path.exists()
-        if new:
-            self.path.touch()
-            _restrict_to_user(self.path)
-        self.path.write_text(json.dumps(data), encoding="utf-8")
+        tmp = self.path.with_name(self.path.name + ".tmp")
+        tmp.unlink(missing_ok=True)
+        tmp.touch()
+        _restrict_to_user(tmp)
+        tmp.write_text(json.dumps(data), encoding="utf-8")
+        os.replace(tmp, self.path)
 
     def get_refresh(self, character_id: int) -> str | None:
         return self._load().get(str(character_id))

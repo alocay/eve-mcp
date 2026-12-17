@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
+import logging
 import os
-import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -85,14 +85,22 @@ class Config:
 
 
 
+_migrated = False
+
+
 def home_dir() -> Path:
-    env = os.environ.get("EVE_MCP_HOME")
-    if env:
-        return Path(env)
-    if sys.platform == "win32":
-        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
-        return Path(base) / "eve-mcp"
-    return Path.home() / ".config" / "eve-mcp"
+    """The data folder for this OS (see eve_mcp.paths); moves an older install there once per process."""
+    global _migrated
+    from eve_mcp.paths import data_dir, legacy_dirs, migrate_legacy
+
+    target = data_dir()
+    if not _migrated and not os.environ.get("EVE_MCP_HOME"):
+        _migrated = True
+        try:
+            migrate_legacy(target, legacy_dirs())
+        except OSError as exc:  # never block startup on a migration problem
+            logging.getLogger(__name__).warning("Could not migrate old eve-mcp data: %s", exc)
+    return target
 
 
 def config_path() -> Path:
