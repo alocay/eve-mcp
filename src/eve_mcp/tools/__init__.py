@@ -10,3 +10,4 @@ def register_tools(mcp, svc: Services) -> None:
 
     for module in (helpers, wallet, orders, market):
         module.register(mcp, svc)
+    market.register_structure(mcp, svc)

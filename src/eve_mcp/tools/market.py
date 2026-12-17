@@ -121,3 +121,42 @@ def register(mcp, svc: Services) -> None:
             more_hint="raise limit",
         )
         return summary + "\n\n" + section("Daily (newest first)", t1)
+
+
+def register_structure(mcp, svc: Services) -> None:
+    @tool(mcp)
+    async def get_structure_market(
+        structure: str, type: str | None = None, side: str = "all", limit: int = 20, character: str | None = None
+    ) -> str:
+        """Market in a player structure you can access (name, configured alias like "Amamake market", or ID).
+        With `type`: that item's orders. Without: the most active item types with best prices."""
+        ch = svc.provider.get_character(character)
+        st = await svc.names.resolve(structure, ["structure", "station"], ch)
+        scope = m.MarketScope(None, st)
+        if type:
+            t = await svc.names.resolve(type, ["inventory_type"], ch)
+            orders = await m.book(svc, t.id, scope, side, ch)
+            parts = [spread_summary(str(t), scope, orders)]
+            locs = {st.id: st}
+            sells = [o for o in orders if not o.is_buy]
+            buys = [o for o in orders if o.is_buy]
+            if sells:
+                parts.append(section("Sell orders (cheapest first)", _book_table(sells, locs, limit)))
+            if buys:
+                parts.append(section("Buy orders (highest first)", _book_table(buys, locs, limit)))
+            return "\n\n".join(parts)
+        orders = await m.structure_orders(svc, ch, st)
+        by_type: dict[int, list[m.BookOrder]] = {}
+        for o in orders:
+            by_type.setdefault(o.type_id, []).append(o)
+        top = sorted(by_type.items(), key=lambda kv: -len(kv[1]))[:limit]
+        names = await svc.names.names([tid for tid, _ in top], ch)
+        rows = []
+        for tid, os_ in top:
+            sells = [o.price for o in os_ if not o.is_buy]
+            buys = [o.price for o in os_ if o.is_buy]
+            rows.append([str(names[tid]), len(os_), isk(min(sells)) if sells else "—", isk(max(buys)) if buys else "—"])
+        summary = f"{st}: {len(orders)} orders, {len(by_type)} item types."
+        return summary + "\n\n" + section(
+            "Most active items", table(["Item", "Orders", "Best sell", "Best buy"], rows)
+        ) + (f"\n\n…{len(by_type) - len(top)} more item types; pass `type` for details" if len(by_type) > len(top) else "")
