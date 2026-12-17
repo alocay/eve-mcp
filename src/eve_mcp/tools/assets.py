@@ -1,0 +1,71 @@
+"""Assets and blueprints tools."""
+
+from __future__ import annotations
+
+from eve_mcp.core import assets as a
+from eve_mcp.format.tables import num, table
+from eve_mcp.services import Services
+from eve_mcp.tools._common import character_scope, tool
+
+
+def bp_label(bp: a.Blueprint | None) -> str:
+    if bp is None:
+        return ""
+    if bp.runs is None:
+        return f"BPO, ME {bp.me} / TE {bp.te}"
+    return f"BPC, {bp.runs} runs, ME {bp.me} / TE {bp.te}"
+
+
+def register(mcp, svc: Services) -> None:
+    @tool(mcp)
+    async def get_assets(
+        filter_name: str | None = None, location: str | None = None, limit: int = 50, character: str | None = None
+    ) -> str:
+        """Your items grouped by station/structure: name, quantity, container, blueprint copy runs.
+        `filter_name` matches item names (substring); `location` matches station/structure/system names."""
+        ch = await character_scope(svc, character, a.ASSETS_SCOPE)
+        rows = await a.assets(svc, ch)
+        total = len(rows)
+        if filter_name:
+            f = filter_name.lower()
+            rows = [r for r in rows if f in r.type.name.lower()]
+        if location:
+            lf = location.lower()
+            rows = [r for r in rows if lf in r.location.name.lower()]
+        locations = sorted({r.location for r in rows}, key=lambda n: n.name.lower())
+        filt = " matching filters" if (filter_name or location) else ""
+        summary = f"{ch.name}: {num(total)} item stacks; {num(len(rows))}{filt} in {len(locations)} locations."
+        parts = [summary]
+        shown = 0
+        for loc in locations:
+            if shown >= limit:
+                break
+            loc_rows = [r for r in rows if r.location == loc]
+            take = loc_rows[: limit - shown]
+            shown += len(take)
+            body = table(
+                ["Item", "Qty", "Where", "Blueprint"],
+                [[str(r.type), num(r.quantity), f"in {r.container} ({r.flag})" if r.container else r.flag, bp_label(r.blueprint)]
+                 for r in take],
+            )
+            parts.append(f"### {loc} — {num(len(loc_rows))} stacks\n\n{body}")
+        hidden = len(rows) - shown
+        if hidden > 0:
+            parts.append(f"…{num(hidden)} more not shown — narrow with filter_name/location or raise limit")
+        return "\n\n".join(parts)
+
+    @tool(mcp)
+    async def get_blueprints(filter_name: str | None = None, limit: int = 50, character: str | None = None) -> str:
+        """Your blueprints (originals and copies): runs remaining (∞ for BPOs), ME, TE, location."""
+        ch = await character_scope(svc, character, a.BLUEPRINTS_SCOPE)
+        bps = await a.blueprints(svc, ch)
+        if filter_name:
+            bps = [b for b in bps if filter_name.lower() in b.type.name.lower()]
+        n_bpo = sum(1 for b in bps if not b.is_copy)
+        summary = f"{ch.name}: {n_bpo} BPO, {len(bps) - n_bpo} BPC."
+        return summary + "\n\n" + table(
+            ["Blueprint", "Kind", "Runs", "ME", "TE", "Location"],
+            [[str(b.type), "BPC" if b.is_copy else "BPO", "∞" if b.runs is None else b.runs, b.me, b.te, str(b.location)]
+             for b in bps],
+            limit=limit,
+        )
