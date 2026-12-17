@@ -6,8 +6,20 @@ from eve_mcp.services import Services
 
 
 def register_tools(mcp, svc: Services) -> None:
-    from eve_mcp.tools import assets, contracts, fees, fittings, helpers, industry, market, navigation, orders, wallet
+    from eve_mcp.tools import (
+        assets,
+        character_misc,
+        contracts,
+        fees,
+        fittings,
+        helpers,
+        industry,
+        market,
+        navigation,
+        orders,
+        wallet,
+    )
 
-    for module in (helpers, wallet, orders, market, assets, industry, fees, fittings, contracts, navigation):
+    for module in (helpers, wallet, orders, market, assets, industry, fees, fittings, contracts, navigation, character_misc):
         module.register(mcp, svc)
     market.register_structure(mcp, svc)
