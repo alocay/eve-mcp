@@ -1,12 +1,12 @@
 # eve-mcp
 
-A small, local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets Claude
-(desktop app) see your EVE Online character's industry, trading and logistics data, plus public
+A small, local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets any MCP-capable
+AI agent or app see your EVE Online character's industry, trading and logistics data, plus public
 market data — through CCP's official ESI API.
 
-- Runs on your PC over stdio; Claude desktop starts it.
+- Runs on your PC over stdio; your MCP client starts it.
 - Read-only: it only ever *reads* from ESI. Nothing it does can change anything in game.
-- Every ID in its output comes with a name (`Tritanium (34)`), so Claude never has to look things up.
+- Every ID in its output comes with a name (`Tritanium (34)`), so your agent never has to look things up.
 - Tokens live in Windows Credential Manager and are never printed or logged.
 
 ## 1. Install
@@ -23,7 +23,7 @@ py -3 -m venv .venv
 
 1. Go to <https://developers.eveonline.com/applications> and log in.
 2. **Create New Application**.
-   - Name/description: anything (e.g. "My Claude MCP").
+   - Name/description: anything (e.g. "My EVE MCP").
    - Connection type: **Authentication & API Access**.
    - **Callback URL:** `http://localhost:8765/callback`
    - **Permissions (scopes)** — tick exactly these (all read-only):
@@ -99,22 +99,35 @@ output tells you when a newer build is out (the server checks CCP's build number
 downloads on its own). Without it, the server still works but cannot map stations to regions, show
 system security, blueprint materials, reprocessing, PI schematic names or asset categories.
 
-## 6. Add to Claude desktop
+## 6. Connect your MCP client
 
-Edit `%APPDATA%\Claude\claude_desktop_config.json` (Claude → Settings → Developer → Edit Config):
+Any client that supports local (stdio) MCP servers can use it. It needs two things:
+
+- **Command:** the venv's Python, e.g. `C:\path\to\eve-mcp\.venv\Scripts\python.exe`
+- **Arguments:** `-m eve_mcp serve`
+
+Most clients take a JSON entry like this (Claude Desktop's `claude_desktop_config.json`, Cursor's
+`mcp.json` and others use this shape):
 
 ```json
 {
   "mcpServers": {
     "eve": {
-      "command": "B:\\Code\\eve-mcp\\.venv\\Scripts\\python.exe",
+      "command": "C:\\path\\to\\eve-mcp\\.venv\\Scripts\\python.exe",
       "args": ["-m", "eve_mcp", "serve"]
     }
   }
 }
 ```
 
-Restart Claude desktop. Try: *"What are my open sell orders and how do they compare to Jita prices?"*
+Command-line agents usually have an add command, e.g. Claude Code:
+
+```powershell
+claude mcp add eve -- C:\path\to\eve-mcp\.venv\Scripts\python.exe -m eve_mcp serve
+```
+
+Restart or reload your client, then try: *"What are my open sell orders and how do they compare to
+Jita prices?"*
 
 ## Tools
 
@@ -158,8 +171,9 @@ structure aliases work as station names.
 
 ## Troubleshooting
 
-- **Server not showing in Claude:** check `%APPDATA%\Claude\logs\mcp-server-eve.log`. The server
-  logs to stderr only; tokens are redacted.
+- **Server not showing up in your client:** check the client's MCP log (most clients capture each
+  server's stderr). The server logs to stderr only; tokens are redacted. To test it by hand, run
+  `python -m eve_mcp serve`: it should wait silently for MCP messages on stdin.
 - **"Missing client_id, user_agent_contact"**: fill in `config.toml` (step 3).
 - **"Login expired or missing for <name>"**: run `python -m eve_mcp login` again (happens if you
   changed your password, revoked the app, or haven't used it in a long time).
@@ -171,7 +185,7 @@ structure aliases work as station names.
   instead, readable only by your Windows user.
 - **Slow answers / pauses**: the server backs off when ESI's error or rate limits get low (HTTP
   420/429). That's deliberate, to keep your IP from being blocked.
-- **"Static data not installed" / "SDE outdated"**: run `python -m eve_mcp sde update`. If Claude is
+- **"Static data not installed" / "SDE outdated"**: run `python -m eve_mcp sde update`. If the server is
   running, the new data is staged and applied the next time the server starts.
 - **Station shown in the wrong region / no orders**: install static data (step 5).
 - **Fee numbers look off**: formulas are in `src/eve_mcp/core/fees.py` (one place); CCP occasionally

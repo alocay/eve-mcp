@@ -72,7 +72,7 @@ async def update(
             writer.abort()
             raise
         if getattr(installed, "name", "").endswith(".next.db"):
-            progress("The static database is in use (is Claude running?); the update will apply on the next server start.")
+            progress("The static database is in use (is the MCP server running?); the update will apply on the next server start.")
         return meta
     finally:
         for p in work.glob("*.jsonl"):

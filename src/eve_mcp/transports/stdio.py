@@ -1,4 +1,4 @@
-"""Local stdio transport for Claude desktop."""
+"""Local stdio transport: the MCP client starts this process and talks to it over stdin/stdout."""
 
 from __future__ import annotations
 
