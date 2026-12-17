@@ -18,6 +18,7 @@ import httpx
 
 from eve_mcp.esi.cache import CachedEntry, MemoryCache, ResponseCache
 from eve_mcp.esi.errors import EsiError, error_for
+from dataclasses import dataclass, field
 
 log = logging.getLogger(__name__)
 
@@ -53,6 +54,26 @@ def _error_message(resp: httpx.Response) -> str:
     return resp.reason_phrase or "error"
 
 
+ERROR_LIMIT_THRESHOLD = 20
+RATE_GROUP_LOW = 10
+RATE_GROUP_PAUSE = 2.0
+MAX_429_RETRIES = 3
+SERVER_RETRY_BACKOFF = (1.0, 3.0)
+
+
+@dataclass
+class RateGroup:
+    limit: str
+    remaining: int
+
+
+@dataclass
+class LimitState:
+    error_remain: int | None = None
+    error_reset_at: float | None = None
+    rate_groups: dict[str, RateGroup] = field(default_factory=dict)
+
+
 class EsiClient:
     def __init__(
         self,
@@ -81,6 +102,8 @@ class EsiClient:
         self.clock = clock
         self.wall_clock = wall_clock
         self.sleep = sleep
+        self.limit_state = LimitState()
+        self._last_group_for_path: dict[str, str] = {}
 
     async def aclose(self) -> None:
         if self._own_http:
@@ -151,16 +174,80 @@ class EsiClient:
         json_body: Any = None,
         extra_headers: dict | None = None,
     ) -> httpx.Response:
-        headers = dict(self.headers)
-        if extra_headers:
-            headers.update(extra_headers)
-        if character_id is not None:
-            if self.token_source is None:
-                raise EsiError(401, "no token source configured", path)
-            headers["Authorization"] = f"Bearer {await self.token_source(character_id)}"
-        resp = await self.http.request(
-            method, self.base_url + path, params=params or None, json=json_body, headers=headers
-        )
-        if resp.status_code >= 400:
-            raise error_for(resp.status_code, _error_message(resp), path)
-        return resp
+        tries_429 = 0
+        tries_5xx = 0
+        tried_420 = False
+        while True:
+            await self._respect_limits(path)
+            headers = dict(self.headers)
+            if extra_headers:
+                headers.update(extra_headers)
+            if character_id is not None:
+                if self.token_source is None:
+                    raise EsiError(401, "no token source configured", path)
+                headers["Authorization"] = f"Bearer {await self.token_source(character_id)}"
+            resp = await self.http.request(
+                method, self.base_url + path, params=params or None, json=json_body, headers=headers
+            )
+            self._record_limits(path, resp)
+            status = resp.status_code
+            if status == 429 and tries_429 < MAX_429_RETRIES:
+                tries_429 += 1
+                wait = _float(resp.headers.get("Retry-After"), 10.0)
+                log.warning("ESI 429 on %s; waiting %.0fs", path, wait)
+                await self.sleep(wait)
+                continue
+            if status == 420 and not tried_420:
+                tried_420 = True
+                wait = _float(resp.headers.get("X-ESI-Error-Limit-Reset"), 60.0)
+                log.warning("ESI error limit hit (420); waiting %.0fs", wait)
+                await self.sleep(wait)
+                continue
+            if (status >= 500 or status == 520) and tries_5xx < len(SERVER_RETRY_BACKOFF):
+                await self.sleep(SERVER_RETRY_BACKOFF[tries_5xx])
+                tries_5xx += 1
+                continue
+            if status >= 400:
+                raise error_for(status, _error_message(resp), path)
+            return resp
+
+    async def _respect_limits(self, path: str) -> None:
+        st = self.limit_state
+        now = self.clock()
+        if (
+            st.error_remain is not None
+            and st.error_remain < ERROR_LIMIT_THRESHOLD
+            and st.error_reset_at is not None
+            and st.error_reset_at > now
+        ):
+            wait = st.error_reset_at - now
+            log.warning("ESI error budget low (%d left); pausing %.0fs", st.error_remain, wait)
+            await self.sleep(wait)
+            st.error_remain = None
+            st.error_reset_at = None
+        group = self._last_group_for_path.get(path)
+        if group:
+            g = st.rate_groups.get(group)
+            if g is not None and g.remaining <= RATE_GROUP_LOW:
+                log.info("ESI rate group %s low (%d left); slowing down", group, g.remaining)
+                await self.sleep(RATE_GROUP_PAUSE)
+
+    def _record_limits(self, path: str, resp: httpx.Response) -> None:
+        h = resp.headers
+        st = self.limit_state
+        if "X-ESI-Error-Limit-Remain" in h:
+            st.error_remain = int(_float(h.get("X-ESI-Error-Limit-Remain"), 100))
+            st.error_reset_at = self.clock() + _float(h.get("X-ESI-Error-Limit-Reset"), 60.0)
+        group = h.get("X-Ratelimit-Group")
+        if group:
+            self._last_group_for_path[path] = group
+            remaining = h.get("X-Ratelimit-Remaining")
+            if remaining is not None:
+                st.rate_groups[group] = RateGroup(h.get("X-Ratelimit-Limit", ""), int(_float(remaining, 0)))
+
+
+def _float(value: str | None, default: float) -> float:
+    try:
+        return float(value) if value is not None else default
+    except ValueError:
+        return default
