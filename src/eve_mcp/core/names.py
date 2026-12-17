@@ -13,7 +13,6 @@ from eve_mcp.esi.errors import EsiError, EsiNotFound
 log = logging.getLogger(__name__)
 
 STRUCTURE_MIN_ID = 1_000_000_000_000
-PLANET_RANGE = range(40_000_000, 50_000_000)
 NAMES_CHUNK = 1000
 SEARCH_SCOPE = "esi-search.search_structures.v1"
 STRUCTURE_SCOPE = "esi-universe.read_structures.v1"
@@ -104,6 +103,11 @@ class NameResolver:
                 if nm:
                     self._cache[i] = Named(i, nm, "inventory_type")
                     continue
+                loc = getattr(self.static, "location_name", None)
+                nm = loc(i) if loc else None
+                if nm:
+                    self._cache[i] = Named(i, nm, "location")
+                    continue
             if i >= STRUCTURE_MIN_ID:
                 self._cache[i] = await self._structure(i, character)
             else:
@@ -130,12 +134,7 @@ class NameResolver:
             self._cache[int(r["id"])] = Named(int(r["id"]), r["name"], r.get("category", ""))
 
     async def _fallback(self, i: int) -> Named:
-        if i in PLANET_RANGE:
-            try:
-                body = await self.esi.get(f"/universe/planets/{i}/")
-                return Named(i, body["name"], "planet")
-            except EsiError:
-                pass
+        # ESI has no planet/static routes any more; planets resolve via static data (SDE).
         return Named(i, f"Unknown ({i})", "unknown")
 
     async def _structure(self, sid: int, character: Character | None) -> Named:

@@ -207,3 +207,18 @@ async def test_bare_jita_is_the_system(esi):
     )
     n = await resolver(esi).resolve("Jita", ["solar_system", "station", "structure"])
     assert n.id == 30000142
+
+
+@respx.mock
+async def test_names_uses_static_for_locations_and_planets(esi):
+    class Static:
+        def type_name(self, i):
+            return None
+
+        def location_name(self, i):
+            return {30000142: "Jita", 40009081: "Jita IV"}.get(i)
+
+    route = respx.post(f"{BASE}/universe/names/").mock(side_effect=names_handler)
+    out = await resolver(esi, static=Static()).names([30000142, 40009081, 77])
+    assert out[30000142].name == "Jita" and out[40009081].name == "Jita IV"
+    assert json.loads(route.calls.last.request.content) == [77]
