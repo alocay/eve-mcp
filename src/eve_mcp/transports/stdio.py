@@ -52,7 +52,13 @@ def build_services(cfg: Config) -> Services:
     store = default_token_store(cfg.home)
     sso = SsoClient(cfg.client_id, http, cfg.user_agent())
     provider = LocalCharacterProvider(cfg, store, sso)
-    esi = EsiClient(cfg.user_agent(), cfg.compatibility_date, token_source=provider.get_access_token, http=http)
+    esi = EsiClient(
+        cfg.user_agent(),
+        cfg.compatibility_date,
+        token_source=provider.get_access_token,
+        http=http,
+        invalidate_token=provider.invalidate,
+    )
     static = open_static(cfg)
     settings = AppSettings(structure_aliases={a.name.lower(): a for a in cfg.structures})
     names = NameResolver(esi, provider, static=static, aliases={a.name: a.id for a in cfg.structures})

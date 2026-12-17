@@ -88,8 +88,10 @@ def _validate_side(side: str) -> Side:
 
 async def market_scope(svc: Services, region: str | None, station: str | None, ch: Character | None) -> MarketScope:
     st = None
-    if station and str(station).strip().lower() not in ("all", "none", ""):
+    if station is not None and str(station).strip().lower() not in ("all", "none", ""):
         st = await svc.names.resolve(station, ["station", "structure"], ch)
+    elif station is None and region is None:
+        st = await svc.names.resolve(svc.settings.default_station, ["station", "structure"], ch)
     note = None
     reg = None
     if st is not None and st.id < STRUCTURE_MIN_ID:

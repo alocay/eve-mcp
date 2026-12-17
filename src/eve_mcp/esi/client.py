@@ -17,7 +17,7 @@ from typing import Any, Awaitable, Callable
 import httpx
 
 from eve_mcp.esi.cache import CachedEntry, MemoryCache, ResponseCache
-from eve_mcp.esi.errors import EsiError, error_for
+from eve_mcp.esi.errors import EsiError, EsiUnavailable, error_for
 from dataclasses import dataclass, field
 
 log = logging.getLogger(__name__)
@@ -95,6 +95,7 @@ class EsiClient:
         clock: Callable[[], float] = time.time,
         wall_clock: Callable[[], float] = time.time,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        invalidate_token: Callable[[int], None] | None = None,
     ):
         self.base_url = base_url.rstrip("/")
         self.token_source = token_source
@@ -110,6 +111,7 @@ class EsiClient:
         self.clock = clock
         self.wall_clock = wall_clock
         self.sleep = sleep
+        self.invalidate_token = invalidate_token
         self.limit_state = LimitState()
         self._last_group_for_path: dict[str, str] = {}
 
@@ -188,6 +190,7 @@ class EsiClient:
         tries_429 = 0
         tries_5xx = 0
         tried_420 = False
+        tried_401 = False
         while True:
             await self._respect_limits(path)
             headers = dict(self.headers)
@@ -197,11 +200,22 @@ class EsiClient:
                 if self.token_source is None:
                     raise EsiError(401, "no token source configured", path)
                 headers["Authorization"] = f"Bearer {await self.token_source(character_id)}"
-            resp = await self.http.request(
-                method, self.base_url + path, params=params or None, json=json_body, headers=headers
-            )
+            try:
+                resp = await self.http.request(
+                    method, self.base_url + path, params=params or None, json=json_body, headers=headers
+                )
+            except httpx.TransportError as exc:
+                if tries_5xx < len(SERVER_RETRY_BACKOFF):
+                    await self.sleep(SERVER_RETRY_BACKOFF[tries_5xx])
+                    tries_5xx += 1
+                    continue
+                raise EsiUnavailable(0, f"network error reaching ESI ({type(exc).__name__}); try again shortly", path) from None
             self._record_limits(path, resp)
             status = resp.status_code
+            if status == 401 and character_id is not None and not tried_401 and self.invalidate_token:
+                tried_401 = True
+                self.invalidate_token(character_id)
+                continue
             if status == 429 and tries_429 < MAX_429_RETRIES:
                 tries_429 += 1
                 wait = _float(resp.headers.get("Retry-After"), 10.0)

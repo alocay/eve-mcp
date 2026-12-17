@@ -124,8 +124,11 @@ class SsoClient:
 
     async def _keys(self, refresh: bool = False) -> dict[str, jwt.PyJWK]:
         if self._jwks is None or refresh:
-            resp = await self.http.get(JWKS_URL, headers={"User-Agent": self.user_agent})
-            resp.raise_for_status()
+            try:
+                resp = await self.http.get(JWKS_URL, headers={"User-Agent": self.user_agent})
+                resp.raise_for_status()
+            except httpx.HTTPError as exc:
+                raise SsoError(f"Could not fetch EVE SSO signing keys ({type(exc).__name__})") from None
             keys = {}
             for k in resp.json().get("keys", []):
                 if k.get("alg", "RS256") == "RS256" and k.get("kty") == "RSA":

@@ -7,6 +7,7 @@ from datetime import datetime
 
 from eve_mcp.auth.provider import Character
 from eve_mcp.core.names import Named
+from eve_mcp.esi.errors import EsiForbidden, EsiNotFound
 from eve_mcp.format.tables import parse_dt
 from eve_mcp.services import Services
 
@@ -39,6 +40,7 @@ class Contract:
     volume: float
     days_to_complete: int
     items: list[tuple[Named, int, bool]] = field(default_factory=list)  # type, qty, included (False = asked for)
+    items_unavailable: bool = False
 
 
 async def contracts(svc: Services, ch: Character, status: str = "outstanding", type: str | None = None) -> list[Contract]:
@@ -51,10 +53,14 @@ async def contracts(svc: Services, ch: Character, status: str = "outstanding", t
         raw = [r for r in raw if r.get("type") == type]
     raw.sort(key=lambda r: r.get("date_issued", ""), reverse=True)
     items: dict[int, list[dict]] = {}
+    unavailable: set[int] = set()
     for r in [r for r in raw if r.get("type") == "item_exchange"][:MAX_ITEM_FETCH]:
-        items[r["contract_id"]] = await svc.esi.get(
-            f"/characters/{ch.id}/contracts/{r['contract_id']}/items/", character_id=ch.id
-        )
+        try:
+            items[r["contract_id"]] = await svc.esi.get(
+                f"/characters/{ch.id}/contracts/{r['contract_id']}/items/", character_id=ch.id
+            )
+        except (EsiNotFound, EsiForbidden):
+            unavailable.add(r["contract_id"])
     ids: set[int] = set()
     for r in raw:
         ids |= {r.get(k) for k in ("issuer_id", "assignee_id", "acceptor_id", "start_location_id", "end_location_id") if r.get(k)}
@@ -72,6 +78,7 @@ async def contracts(svc: Services, ch: Character, status: str = "outstanding", t
             float(r.get("reward", 0) or 0), float(r.get("collateral", 0) or 0), r.get("buyout"),
             float(r.get("volume", 0) or 0), int(r.get("days_to_complete", 0) or 0),
             [(named[i["type_id"]], int(i["quantity"]), bool(i.get("is_included", True))) for i in items.get(r["contract_id"], [])],
+            r["contract_id"] in unavailable,
         )
         for r in raw
     ]

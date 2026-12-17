@@ -6,6 +6,8 @@ hosted mode would map the authenticated MCP user to their own characters.
 
 from __future__ import annotations
 
+from pathlib import Path
+
 import asyncio
 import logging
 import time
@@ -54,6 +56,8 @@ class CharacterProvider(Protocol):
 
     async def granted_scopes(self, character_id: int) -> frozenset[str]: ...
 
+    def invalidate(self, character_id: int) -> None: ...
+
 
 class SsoLike(Protocol):
     async def refresh(self, refresh_token: str) -> TokenSet: ...
@@ -76,6 +80,8 @@ class LocalCharacterProvider:
 
     def get_character(self, name: str | None) -> Character:
         chars = self.list_characters()
+        if not chars and self._reload_characters():
+            chars = self.list_characters()
         if not chars:
             raise NotLoggedIn(name or "your character", "no characters configured")
         if not name:
@@ -89,7 +95,31 @@ class LocalCharacterProvider:
         for c in chars:
             if c.name.lower() == str(name).strip().lower():
                 return c
+        if self._reload_characters():
+            return self.get_character(name)
         raise CharacterNotFound(str(name), [c.name for c in chars])
+
+    def _reload_characters(self) -> bool:
+        """Pick up characters added by `login` while the server runs. True if the list changed."""
+        from eve_mcp.config import load_config
+
+        path = self.cfg.path
+        if path is None or not Path(path).exists():
+            return False
+        try:
+            fresh = load_config(path)
+        except Exception:  # noqa: BLE001 - a broken file should not break lookups
+            return False
+        if not fresh.characters or fresh.characters == self.cfg.characters:
+            return False
+        self.cfg.characters = fresh.characters
+        self.cfg.default_character = self.cfg.default_character or fresh.default_character
+        return True
+
+    def invalidate(self, character_id: int) -> None:
+        """Forget the cached access token/scopes (after a 401 or a re-login)."""
+        self._tokens.pop(character_id, None)
+        self._scopes.pop(character_id, None)
 
     def _name(self, character_id: int) -> str:
         for c in self.cfg.characters:
@@ -133,5 +163,12 @@ class LocalCharacterProvider:
 
 
 async def require_scope(provider: CharacterProvider, character: Character, scope: str) -> None:
-    if scope not in await provider.granted_scopes(character.id):
-        raise MissingScope(character.name, scope)
+    if scope in await provider.granted_scopes(character.id):
+        return
+    # The user may have re-run `login` to grant it: drop the cached token and check once more.
+    invalidate = getattr(provider, "invalidate", None)
+    if invalidate is not None:
+        invalidate(character.id)
+        if scope in await provider.granted_scopes(character.id):
+            return
+    raise MissingScope(character.name, scope)

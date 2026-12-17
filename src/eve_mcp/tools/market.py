@@ -5,7 +5,7 @@ from __future__ import annotations
 from eve_mcp.auth.provider import Character, NotLoggedIn
 from eve_mcp.core import market as m
 from eve_mcp.format.tables import isk, num, pct, section, table
-from eve_mcp.services import DEFAULT_REGION, DEFAULT_STATION, Services
+from eve_mcp.services import DEFAULT_REGION, Services
 from eve_mcp.tools._common import tool
 
 
@@ -45,22 +45,22 @@ def register(mcp, svc: Services) -> None:
     @tool(mcp)
     async def get_market_orders(
         type: str,
-        region: str = DEFAULT_REGION,
-        station: str = DEFAULT_STATION,
+        region: str | None = None,
+        station: str | None = None,
         side: str = "all",
         limit: int = 20,
         character: str | None = None,
     ) -> str:
-        """Best buy/sell orders for an item. `station` may be an NPC station, a structure name/alias/ID,
-        or "all" for the whole region."""
+        """Best buy/sell orders for an item. Defaults to Jita 4-4. `station` may be an NPC station
+        (e.g. "Amarr 8"), a structure name/alias/ID; give only `region` (or station="all") for a whole region."""
         ch = optional_character(svc, character)
         t = await svc.names.resolve(type, ["inventory_type"], ch)
         scope = await m.market_scope(svc, region, station, ch)
         orders = await m.book(svc, t.id, scope, side, ch)
-        locs = await svc.names.names({o.location_id for o in orders[: limit * 2]}, ch)
         summary = spread_summary(str(t), scope, orders)
         sells = [o for o in orders if not o.is_buy][:limit]
         buys = [o for o in orders if o.is_buy][:limit]
+        locs = await svc.names.names({o.location_id for o in sells + buys}, ch)
         parts = [summary]
         if sells:
             parts.append(section("Sell orders (cheapest first)", _book_table(sells, locs, limit)))
@@ -75,12 +75,13 @@ def register(mcp, svc: Services) -> None:
         type: str,
         quantity: int,
         side: str = "sell",
-        region: str = DEFAULT_REGION,
-        station: str = DEFAULT_STATION,
+        region: str | None = None,
+        station: str | None = None,
         character: str | None = None,
     ) -> str:
         """Cost to buy (side="sell": walk sell orders) or proceeds to sell (side="buy": walk buy orders)
-        `quantity` units right now: total, average and worst price."""
+        `quantity` units right now: total, average and worst price. Defaults to Jita 4-4; give `station`,
+        or only `region` for a whole region."""
         if side not in ("buy", "sell"):
             raise ValueError('side must be "sell" (you buy from sellers) or "buy" (you sell to buyers)')
         ch = optional_character(svc, character)

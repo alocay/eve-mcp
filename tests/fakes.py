@@ -27,3 +27,6 @@ class FakeProvider:
 
     async def granted_scopes(self, character_id):
         return self.scopes
+
+    def invalidate(self, character_id):
+        pass

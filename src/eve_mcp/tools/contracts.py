@@ -23,6 +23,8 @@ def _terms(c: cx.Contract) -> str:
 
 
 def _items(c: cx.Contract) -> str:
+    if c.items_unavailable:
+        return "(items unavailable)"
     if not c.items:
         return "—" if c.type != "item_exchange" else "(items not fetched)"
     give = [f"{num(q)} × {t}" for t, q, inc in c.items if inc]

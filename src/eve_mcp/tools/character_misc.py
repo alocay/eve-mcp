@@ -5,7 +5,7 @@ from __future__ import annotations
 from eve_mcp.core import character_misc as cm
 from eve_mcp.core import market as m
 from eve_mcp.format.tables import dt, duration, isk, num, section, table
-from eve_mcp.services import DEFAULT_REGION, DEFAULT_STATION, Services
+from eve_mcp.services import Services
 from eve_mcp.tools._common import character_scope, tool
 from eve_mcp.tools.market import optional_character
 
@@ -69,8 +69,8 @@ def register(mcp, svc: Services) -> None:
         corporation: str,
         filter_name: str | None = None,
         limit: int = 20,
-        region: str = DEFAULT_REGION,
-        station: str = DEFAULT_STATION,
+        region: str | None = None,
+        station: str | None = None,
         character: str | None = None,
     ) -> str:
         """A corporation's LP store offers ranked by ISK per LP, using current best sell prices at a hub

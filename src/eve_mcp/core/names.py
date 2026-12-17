@@ -8,7 +8,7 @@ from typing import Iterable, Sequence
 
 from eve_mcp.auth.provider import Character, CharacterProvider, MissingScope, NotLoggedIn
 from eve_mcp.esi.client import EsiClient
-from eve_mcp.esi.errors import EsiError, EsiNotFound
+from eve_mcp.esi.errors import EsiError, EsiForbidden, EsiNotFound
 
 log = logging.getLogger(__name__)
 
@@ -82,15 +82,25 @@ class NameResolver:
         self.aliases = dict(HUB_ALIASES)
         self.aliases.update({k.lower(): v for k, v in (aliases or {}).items()})
         self._cache: dict[int, Named] = {}
+        self._no_access: set[tuple[int, int]] = set()  # (character_id, structure_id) answered 403/404
 
     # ------------------------------------------------------------------ ids -> names
 
     async def names(self, ids: Iterable[int], character: Character | None = None) -> dict[int, Named]:
         wanted = {int(i) for i in ids if i is not None}
-        missing = [i for i in wanted if i not in self._cache]
+        out: dict[int, Named] = {}
+        missing = []
+        for i in wanted:
+            if i in self._cache:
+                out[i] = self._cache[i]
+            elif i >= STRUCTURE_MIN_ID:
+                out[i] = await self._structure(i, character)
+            else:
+                missing.append(i)
         if missing:
             await self._fill(missing, character)
-        return {i: self._cache[i] for i in wanted}
+            out.update({i: self._cache[i] for i in missing})
+        return out
 
     async def name(self, id_: int, character: Character | None = None) -> Named:
         return (await self.names([id_], character))[int(id_)]
@@ -108,10 +118,7 @@ class NameResolver:
                 if nm:
                     self._cache[i] = Named(i, nm, "location")
                     continue
-            if i >= STRUCTURE_MIN_ID:
-                self._cache[i] = await self._structure(i, character)
-            else:
-                rest.append(i)
+            rest.append(i)
         for start in range(0, len(rest), NAMES_CHUNK):
             await self._names_chunk(rest[start : start + NAMES_CHUNK])
         for i in rest:
@@ -139,13 +146,18 @@ class NameResolver:
 
     async def _structure(self, sid: int, character: Character | None) -> Named:
         no_access = Named(sid, f"Structure {sid} (no access)", "structure")
-        if character is None:
+        if character is None or (character.id, sid) in self._no_access:
             return no_access
         try:
             body = await self.esi.get(f"/universe/structures/{sid}/", character_id=character.id)
-        except (EsiError, NotLoggedIn, MissingScope):
+        except (EsiForbidden, EsiNotFound):
+            self._no_access.add((character.id, sid))  # definitive for this character
             return no_access
-        return Named(sid, body.get("name", f"Structure {sid}"), "structure")
+        except (EsiError, NotLoggedIn, MissingScope):
+            return no_access  # transient or fixable: don't remember it
+        named = Named(sid, body.get("name", f"Structure {sid}"), "structure")
+        self._cache[sid] = named
+        return named
 
     # ------------------------------------------------------------------ names -> ids
 

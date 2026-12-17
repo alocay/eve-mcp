@@ -26,6 +26,14 @@ def register(mcp, svc: Services) -> None:
         or the product name). ME/TE default to your best owned blueprint, else 0. `material_bonus` is the
         structure/rig material reduction as a fraction (e.g. 0.042 for 4.2%)."""
         static = rc.require_static(svc)
+        if runs < 1:
+            raise ValueError("runs must be at least 1")
+        if not 0 <= material_bonus < 1:
+            raise ValueError("material_bonus is a fraction, e.g. 0.042 for a 4.2% structure/rig bonus")
+        if me is not None and not 0 <= me <= 10:
+            raise ValueError("ME must be 0-10")
+        if te is not None and not 0 <= te <= 20:
+            raise ValueError("TE must be 0-20")
         bp = rc.find_blueprint(svc, blueprint)
         if activity == "auto":
             activity = "manufacturing" if "manufacturing" in bp.activities else "reaction"

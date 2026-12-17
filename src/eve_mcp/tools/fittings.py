@@ -7,7 +7,7 @@ import asyncio
 from eve_mcp.core import fittings as fx
 from eve_mcp.core import market as m
 from eve_mcp.format.tables import isk, num, table
-from eve_mcp.services import DEFAULT_REGION, DEFAULT_STATION, Services
+from eve_mcp.services import Services
 from eve_mcp.tools._common import character_scope, tool
 
 
@@ -43,7 +43,7 @@ def register(mcp, svc: Services) -> None:
 
     @tool(mcp)
     async def price_fitting(
-        fitting: str, region: str = DEFAULT_REGION, station: str = DEFAULT_STATION, character: str | None = None
+        fitting: str, region: str | None = None, station: str | None = None, character: str | None = None
     ) -> str:
         """Price a saved fitting (hull, modules, rigs, drones, cargo) by buying from current sell orders
         at a market hub (default Jita 4-4). Items without sell orders are flagged."""
