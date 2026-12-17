@@ -87,11 +87,15 @@ def register(mcp, svc: Services) -> None:
         bps = await a.blueprints(svc, ch)
         if filter_name:
             bps = [b for b in bps if filter_name.lower() in b.type.name.lower()]
-        n_bpo = sum(1 for b in bps if not b.is_copy)
-        summary = f"{ch.name}: {n_bpo} BPO, {len(bps) - n_bpo} BPC."
+        groups = a.group_blueprints(bps)
+        n_bpo = sum(g.count for g in groups if not g.is_copy)
+        n_bpc = sum(g.count for g in groups if g.is_copy)
+        summary = f"{ch.name}: {n_bpo} BPO, {n_bpc} BPC."
+        if len(groups) < len(bps):
+            summary += " Identical blueprints in the same place are grouped (Count)."
         return summary + "\n\n" + table(
-            ["Blueprint", "Kind", "Runs", "ME", "TE", "Location"],
-            [[str(b.type), "BPC" if b.is_copy else "BPO", "∞" if b.runs is None else b.runs, b.me, b.te, str(b.location)]
-             for b in bps],
+            ["Blueprint", "Count", "Kind", "Runs", "ME", "TE", "Location"],
+            [[str(g.type), g.count, "BPC" if g.is_copy else "BPO", "∞" if g.runs is None else g.runs, g.me, g.te,
+              str(g.location)] for g in groups],
             limit=limit,
         )

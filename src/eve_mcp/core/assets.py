@@ -28,6 +28,37 @@ class Blueprint:
     def is_copy(self) -> bool:
         return self.runs is not None
 
+    @property
+    def count(self) -> int:
+        """How many blueprints this entry stands for (a positive quantity is a stack of originals)."""
+        return self.quantity if self.quantity > 0 else 1
+
+
+@dataclass
+class BlueprintGroup:
+    type: Named
+    location: Named
+    runs: int | None
+    me: int
+    te: int
+    count: int
+
+    @property
+    def is_copy(self) -> bool:
+        return self.runs is not None
+
+
+def group_blueprints(bps: list[Blueprint]) -> list[BlueprintGroup]:
+    """Merge blueprints identical in type, kind, runs, ME, TE and location; keeps first-seen order."""
+    groups: dict[tuple, BlueprintGroup] = {}
+    for b in bps:
+        key = (b.type.id, b.runs, b.me, b.te, b.location.id)
+        if key in groups:
+            groups[key].count += b.count
+        else:
+            groups[key] = BlueprintGroup(b.type, b.location, b.runs, b.me, b.te, b.count)
+    return list(groups.values())
+
 
 @dataclass
 class AssetRow:
