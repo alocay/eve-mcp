@@ -90,5 +90,26 @@ async def test_blueprints_bpo_infinite_runs(app, esi_mock):
     mock(esi_mock)
     out = await call(app, "get_blueprints")
     assert "1 BPO, 1 BPC" in out
-    assert "| Rifter Blueprint (691) | BPO | ∞ | 8 | 16 | Jita IV - Moon 4 - Caldari Navy Assembly Plant (60003760) |" in out
-    assert f"| Rifter Blueprint (691) | BPC | 10 | 10 | 20 | Amamake - Market Hub ({AMAMAKE}) |" in out
+    assert "| Rifter Blueprint (691) | 1 | BPO | ∞ | 8 | 16 | Jita IV - Moon 4 - Caldari Navy Assembly Plant (60003760) |" in out
+    assert f"| Rifter Blueprint (691) | 1 | BPC | 10 | 10 | 20 | Amamake - Market Hub ({AMAMAKE}) |" in out
+
+
+async def test_identical_blueprints_grouped_with_count(app, esi_mock):
+    def bp(item_id, **kw):
+        return {"item_id": item_id, "type_id": 691, "location_id": JITA44, "location_flag": "Hangar",
+                "quantity": -1, "runs": -1, "material_efficiency": 0, "time_efficiency": 0, **kw}
+
+    many = [bp(300 + i) for i in range(6)]  # six identical BPOs
+    many += [bp(310, material_efficiency=10)]  # different ME: own row
+    many += [bp(311, quantity=-2, runs=5), bp(312, quantity=-2, runs=5), bp(313, quantity=-2, runs=3)]  # BPCs
+    many += [bp(314, quantity=4)]  # a stack of 4 unresearched originals (quantity > 0)
+    mock(esi_mock)
+    esi_mock.get(f"{CH}/blueprints/").mock(return_value=httpx.Response(200, json=many))
+    out = await call(app, "get_blueprints")
+    assert "11 BPO, 3 BPC" in out
+    assert "| Rifter Blueprint (691) | 10 | BPO | ∞ | 0 | 0 | Jita IV" in out  # 6 singles + stack of 4
+    assert "| Rifter Blueprint (691) | 1 | BPO | ∞ | 10 | 0 |" in out
+    assert "| Rifter Blueprint (691) | 2 | BPC | 5 | 0 | 0 |" in out
+    assert "| Rifter Blueprint (691) | 1 | BPC | 3 | 0 | 0 |" in out
+    rows = [l for l in out.splitlines() if l.startswith("| Rifter")]
+    assert len(rows) == 4
