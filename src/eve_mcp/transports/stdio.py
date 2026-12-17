@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import contextlib
 import logging
 
 import httpx
@@ -18,8 +20,22 @@ from eve_mcp.services import AppSettings, Services
 log = logging.getLogger(__name__)
 
 
+async def _stale_check(services: Services) -> None:
+    if services.static is None:
+        services.sde_notice = None
+        return
+    from eve_mcp.static.updater import check_stale
+
+    async with httpx.AsyncClient(timeout=15) as http:
+        services.sde_notice = await check_stale(http, services.static)
+
+
 def open_static(cfg: Config):
+    from eve_mcp.static.writer import promote_pending
+
     db = cfg.home / "sde" / "static.db"
+    if promote_pending(db):
+        log.info("Installed pending static data update")
     if not db.exists():
         return None
     try:
@@ -45,6 +61,16 @@ def build_services(cfg: Config) -> Services:
 
 def run_stdio(cfg: Config) -> None:
     services = build_services(cfg)
-    app = build_app(services)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_server):
+        task = asyncio.create_task(_stale_check(services))
+        try:
+            yield {}
+        finally:
+            task.cancel()
+            await services.esi.aclose()
+
+    app = build_app(services, lifespan=lifespan)
     log.info("eve-mcp serving over stdio for %s", ", ".join(c.name for c in cfg.characters) or "no characters")
     app.run("stdio")

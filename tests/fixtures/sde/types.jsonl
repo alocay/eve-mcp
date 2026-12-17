@@ -1,0 +1,6 @@
+{"typeID": 34, "name": {"en": "Tritanium", "de": "Tritanium-de"}, "groupID": 18, "marketGroupID": 1857, "volume": 0.01, "portionSize": 1, "published": true, "description": {"en": "x", "de": "x-de"}}
+{"typeID": 35, "name": {"en": "Pyerite", "de": "Pyerite-de"}, "groupID": 18, "marketGroupID": 1857, "volume": 0.01, "portionSize": 1, "published": true}
+{"typeID": 587, "name": {"en": "Rifter", "de": "Rifter-de"}, "groupID": 25, "marketGroupID": 64, "volume": 27289, "packagedVolume": 2500, "portionSize": 1, "published": true}
+{"typeID": 691, "name": {"en": "Rifter Blueprint", "de": "Rifter Blueprint-de"}, "groupID": 105, "volume": 0.01, "portionSize": 1, "published": true}
+{"typeID": 1230, "name": {"en": "Veldspar", "de": "Veldspar-de"}, "groupID": 462, "volume": 0.1, "portionSize": 100, "published": true}
+{"typeID": 99999, "name": {"de": "nur deutsch"}, "groupID": 1, "portionSize": 1, "published": false}

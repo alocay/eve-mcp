@@ -110,6 +110,8 @@ def register(mcp, svc: Services) -> None:
         ch = optional_character(svc, character)
         t = await svc.names.resolve(type, ["inventory_type"], ch)
         reg = await svc.names.resolve(region, ["region"], ch)
+        if t.id == m.PLEX_TYPE_ID:
+            reg = await svc.names.name(m.PLEX_REGION_ID, ch)
         rep = await m.history(svc, t.id, reg.id, days)
         if not rep.rows:
             return f"No market history for {t} in {reg} in the last {days} days."

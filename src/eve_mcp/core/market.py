@@ -13,6 +13,9 @@ from eve_mcp.format.tables import parse_dt
 from eve_mcp.services import Services
 
 Side = Literal["buy", "sell", "all"]
+PLEX_TYPE_ID = 44992
+PLEX_REGION_ID = 19000001  # "GPMR-01": the global PLEX market; orders show at Jita 4-4
+PLEX_NOTE = "PLEX trades on the global PLEX market (region GPMR-01), shared by all trade hubs."
 STRUCTURE_SCOPE = "esi-markets.structure_markets.v1"
 
 
@@ -150,7 +153,11 @@ async def structure_orders(svc: Services, ch: Character | None, structure: Named
 
 async def book(svc: Services, type_id: int, scope: MarketScope, side: Side, ch: Character | None = None) -> list[BookOrder]:
     side = _validate_side(side)
-    if scope.is_structure:
+    if type_id == PLEX_TYPE_ID and not scope.is_structure:
+        raw = await svc.esi.get_paged(f"/markets/{PLEX_REGION_ID}/orders/", {"order_type": side, "type_id": type_id})
+        orders = [_to_book(r) for r in raw]
+        scope.note = PLEX_NOTE
+    elif scope.is_structure:
         orders = [o for o in await structure_orders(svc, ch, scope.station) if o.type_id == type_id]
     else:
         raw = await svc.esi.get_paged(
@@ -180,6 +187,8 @@ def depth(orders: list[BookOrder], quantity: int) -> DepthResult:
 
 
 async def history(svc: Services, type_id: int, region_id: int, days: int) -> HistoryReport:
+    if type_id == PLEX_TYPE_ID:
+        region_id = PLEX_REGION_ID
     raw = await svc.esi.get(f"/markets/{region_id}/history/", {"type_id": type_id})
     cutoff = (svc.now() - timedelta(days=days)).date()
     rows = [

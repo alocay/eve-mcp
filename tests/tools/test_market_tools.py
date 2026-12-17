@@ -149,3 +149,29 @@ async def test_station_without_static_uses_region_arg_with_note(app, esi_mock):
     out = await call(app, "get_market_orders", type="Tritanium")
     assert "best sell 5.00 ISK" in out
     assert "sde update" in out
+
+
+async def test_plex_uses_global_plex_market(app, esi_mock):
+    import json as _j
+
+    def ids(request):
+        (name,) = _j.loads(request.content)
+        if name.lower() == "plex":
+            return httpx.Response(200, json={"inventory_types": [{"id": 44992, "name": "PLEX"}]})
+        if name.lower() == "the forge":
+            return httpx.Response(200, json={"regions": [{"id": FORGE, "name": "The Forge"}]})
+        return httpx.Response(200, json={"stations": [{"id": JITA44, "name": name}]}) if "jita" in name.lower() else httpx.Response(200, json={})
+
+    esi_mock.post("/universe/ids/").mock(side_effect=ids)
+    names_route(esi_mock, {**NAMES, 44992: ("PLEX", "inventory_type"), 19000001: ("GPMR-01", "region")})
+    plex = order(9, 5_225_000.0, 2750, False)
+    plex["type_id"] = 44992
+    route = esi_mock.get("/markets/19000001/orders/").mock(return_value=httpx.Response(200, json=[plex]))
+    hist = esi_mock.get("/markets/19000001/history/").mock(return_value=httpx.Response(200, json=[]))
+    out = await call(app, "get_market_orders", type="PLEX")
+    assert route.call_count == 1
+    assert "best sell 5,225,000.00 ISK" in out
+    assert "global PLEX market" in out
+    out = await call(app, "get_market_history", type="PLEX")
+    assert hist.call_count == 1
+    assert "GPMR-01" in out

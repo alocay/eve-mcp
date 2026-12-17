@@ -14,7 +14,8 @@ Authenticated tools take an optional `character` (defaults to the configured cha
 Nothing here can change anything in game."""
 
 
-def build_app(services: Services) -> MCPServer:
-    mcp = MCPServer("eve-mcp", instructions=INSTRUCTIONS)
+def build_app(services: Services, lifespan=None) -> MCPServer:
+    kwargs = {"lifespan": lifespan} if lifespan is not None else {}
+    mcp = MCPServer("eve-mcp", instructions=INSTRUCTIONS, **kwargs)
     register_tools(mcp, services)
     return mcp
