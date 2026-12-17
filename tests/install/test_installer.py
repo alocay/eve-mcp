@@ -107,7 +107,9 @@ def test_cli_clients_run_commands_only_with_yes(tmp_path):
     assert "claude mcp add --scope user --transport stdio eve -- /u/bin/uvx eve-mcp@latest serve" in e.out.getvalue()
     assert e("--client", "claude-code", "--client", "vscode", "--yes") == 0
     # run by the resolved path: on Windows `code` is a .cmd shim that a bare name would not start
-    assert e.ran[0][:3] == ["/u/bin/claude", "mcp", "add"] and e.ran[1][:2] == ["/u/bin/code", "--add-mcp"]
+    assert [c[:3] for c in e.ran] == [
+        ["/u/bin/claude", "mcp", "remove"], ["/u/bin/claude", "mcp", "add"], ["/u/bin/code", "--add-mcp", e.ran[2][2]],
+    ]
 
 
 def test_missing_uvx(tmp_path):
@@ -130,3 +132,16 @@ def test_nothing_detected(tmp_path):
     e = Env(tmp_path)
     assert e() == 1
     assert "No supported MCP client found" in e.out.getvalue()
+
+
+def test_cli_reinstall_replaces_entry_and_reports_failures(tmp_path):
+    e = Env(tmp_path, tools=("uvx", "claude"))
+    assert e("--client", "claude-code", "--version", "1.2.3", "--yes") == 0
+    # remove any existing "eve" first (its failure is fine), then add the new entry
+    assert e.ran[0] == ["/u/bin/claude", "mcp", "remove", "eve", "--scope", "user"]
+    assert e.ran[1][:3] == ["/u/bin/claude", "mcp", "add"] and "eve-mcp==1.2.3" in e.ran[1]
+
+    bad = Env(tmp_path, tools=("uvx", "claude"))
+    bad.runner = lambda cmd: 1
+    assert bad("--client", "claude-code", "--yes") == 1
+    assert "failed" in bad.out.getvalue().lower() and "claude mcp add" in bad.out.getvalue()

@@ -142,8 +142,22 @@ def run_install(
             if cmd is None:
                 say(f"- {spec.display_name}: remove the \"{SERVER_NAME}\" server from its MCP settings by hand.")
                 continue
-            resolved = [which(spec.executable) or cmd[0], *cmd[1:]]  # .cmd shims need the full path on Windows
-            actions.append((f"{spec.display_name}: run  {' '.join(cmd)}", lambda cmd=resolved: runner(cmd)))
+            exe = which(spec.executable) or cmd[0]  # .cmd shims need the full path on Windows
+            resolved = [exe, *cmd[1:]]
+            pre = None
+            if not args.uninstall and spec.cli_remove:  # re-install / re-pin: drop the old entry first
+                old = spec.cli_remove()
+                pre = [exe, *old[1:]]
+
+            def run_cli(cmd=resolved, pre=pre, shown=" ".join(cmd)) -> int:
+                if pre:
+                    runner(pre)  # fails harmlessly when there is no existing entry
+                rc = runner(cmd)
+                if rc != 0:
+                    say(f"  failed (exit {rc}): {shown}")
+                return rc
+
+            actions.append((f"{spec.display_name}: run  {' '.join(cmd)}", run_cli))
             continue
         data = _read(f.path)
         if data is None:

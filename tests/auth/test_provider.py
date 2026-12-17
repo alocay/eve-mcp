@@ -127,3 +127,14 @@ def test_no_characters_configured():
     p = LocalCharacterProvider(cfg, MemStore(), FakeSso(Clock()))
     with pytest.raises(NotLoggedIn):
         p.get_character(None)
+
+
+def test_list_characters_sees_logins_from_other_processes(tmp_path):
+    from eve_mcp.auth.provider import LocalCharacterProvider
+    from eve_mcp.config import CharacterEntry, load_config, save_characters
+
+    path = tmp_path / "config.toml"
+    p = LocalCharacterProvider(load_config(path), MemStore(), FakeSso(Clock()))
+    assert p.list_characters() == []
+    save_characters(load_config(path), [CharacterEntry(7, "Dexter Roark")], default="Dexter Roark")
+    assert [c.name for c in p.list_characters()] == ["Dexter Roark"]

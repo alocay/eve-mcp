@@ -83,12 +83,11 @@ class LocalCharacterProvider:
         self._locks: dict[int, asyncio.Lock] = {}
 
     def list_characters(self) -> list[Character]:
+        self._reload_characters()  # other clients' eve-mcp processes may have logged in or out
         return [Character(c.id, c.name) for c in self.cfg.characters]
 
     def get_character(self, name: str | None) -> Character:
         chars = self.list_characters()
-        if not chars and self._reload_characters():
-            chars = self.list_characters()
         if not chars:
             raise NotLoggedIn(name or "your character", "no characters configured")
         if not name:
@@ -131,7 +130,7 @@ class LocalCharacterProvider:
             fresh = load_config(path)
         except Exception:  # noqa: BLE001 - a broken file should not break lookups
             return False
-        if not fresh.characters or fresh.characters == self.cfg.characters:
+        if fresh.characters == self.cfg.characters:
             return False
         self.cfg.characters = fresh.characters
         self.cfg.default_character = self.cfg.default_character or fresh.default_character

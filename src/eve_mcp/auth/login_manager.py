@@ -7,7 +7,10 @@ callback listener keeps running and the next tool call sees the new character.
 from __future__ import annotations
 
 import asyncio
-import webbrowser
+import os
+import shutil
+import subprocess
+import sys
 from dataclasses import dataclass
 from typing import Callable, Literal
 
@@ -16,6 +19,28 @@ from eve_mcp.auth.sso import SsoError
 from eve_mcp.config import Config
 
 DEFAULT_AGENT_TIMEOUT = 300
+
+
+def open_browser_quietly(url: str, platform: str | None = None) -> bool:
+    """Open the user's graphical browser without letting it write to our stdout (the MCP channel while
+    serving). Never falls back to console browsers: returns False and the agent shows the link instead."""
+    platform = platform or sys.platform
+    try:
+        if platform == "win32":
+            os.startfile(url)  # type: ignore[attr-defined]  # no console I/O
+            return True
+        cmd = ["open", url] if platform == "darwin" else None
+        if cmd is None:
+            opener = shutil.which("xdg-open")
+            if not opener:
+                return False
+            cmd = [opener, url]
+        subprocess.Popen(
+            cmd, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True
+        )
+        return True
+    except OSError:
+        return False
 
 
 @dataclass
@@ -39,7 +64,7 @@ class LoginManager:
         cfg: Config,
         store,
         sso,
-        open_browser: Callable[[str], bool] = webbrowser.open,
+        open_browser: Callable[[str], bool] = open_browser_quietly,
         port: int = 8765,
         timeout: float = DEFAULT_AGENT_TIMEOUT,
     ):

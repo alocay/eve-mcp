@@ -8,7 +8,9 @@ from __future__ import annotations
 
 import logging
 import os
+import sys
 import time
+from pathlib import Path
 from dataclasses import dataclass
 from typing import Literal
 
@@ -17,7 +19,7 @@ import httpx
 log = logging.getLogger(__name__)
 
 LOCK_NAME = ".install.lock"
-STALE_AFTER = 30 * 60  # seconds; a lock older than this is from a crashed process
+WAIT_LIMIT = 30 * 60  # seconds to wait for another live process's install before giving up
 
 
 @dataclass
@@ -38,20 +40,47 @@ def unavailable_message(state: SdeState | None) -> str:
     return "Game data not installed: run `eve-mcp sde update` in a terminal."
 
 
-def _try_lock(lock) -> bool:
+def acquire_lock(path: Path):
+    """Take an OS-level exclusive lock on `path` without waiting. Returns a handle, or None if another
+    live process holds it. The OS releases the lock if the holder dies, so a killed download never
+    leaves a lock that blocks later starts."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    f = open(path, "a+")
     try:
-        fd = os.open(lock, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        try:
-            if time.time() - lock.stat().st_mtime > STALE_AFTER:
-                lock.unlink(missing_ok=True)
-                return _try_lock(lock)
-        except FileNotFoundError:
-            return _try_lock(lock)
-        return False
-    with os.fdopen(fd, "w") as f:
-        f.write(f"pid {os.getpid()}\n")
-    return True
+        if sys.platform == "win32":
+            import msvcrt
+
+            f.seek(0)
+            msvcrt.locking(f.fileno(), msvcrt.LK_NBLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+    except OSError:
+        f.close()
+        return None
+    f.seek(0)
+    f.truncate()
+    f.write(f"pid {os.getpid()}\n")
+    f.flush()
+    return f
+
+
+def release_lock(handle) -> None:
+    try:
+        if sys.platform == "win32":
+            import msvcrt
+
+            handle.seek(0)
+            msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+
+            fcntl.flock(handle.fileno(), fcntl.LOCK_UN)
+    except OSError:
+        pass
+    finally:
+        handle.close()
 
 
 def _attach(cfg, services) -> bool:
@@ -80,8 +109,8 @@ async def ensure_static(cfg, services, http: httpx.AsyncClient, poll: float = 5.
     sde.mkdir(parents=True, exist_ok=True)
     db, lock = sde / "static.db", sde / LOCK_NAME
     services.sde_state = SdeState("downloading")
-    deadline = time.monotonic() + STALE_AFTER
-    while not _try_lock(lock):  # another process is installing: wait for its result
+    deadline = time.monotonic() + WAIT_LIMIT
+    while (handle := acquire_lock(lock)) is None:  # another live process is installing: wait for it
         if db.exists() and _attach(cfg, services):
             return
         if time.monotonic() > deadline:
@@ -100,4 +129,4 @@ async def ensure_static(cfg, services, http: httpx.AsyncClient, poll: float = 5.
         log.warning("Game data download failed: %s", detail)
         services.sde_state = SdeState("failed", detail)
     finally:
-        lock.unlink(missing_ok=True)
+        release_lock(handle)

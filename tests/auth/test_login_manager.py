@@ -84,3 +84,47 @@ async def test_failed_login_reported_in_state(tmp_path):
             break
         await asyncio.sleep(0.05)
     assert lm.state.status == "failed" and "state mismatch" in lm.state.error.lower()
+
+
+async def test_second_eve_mcp_login_on_same_port_is_refused(tmp_path):
+    """Two real login listeners (two clients) must not share the port (Windows SO_REUSEADDR allows it)."""
+    port = free_port()
+    a, _ = manager(tmp_path / "a", lambda u: True, port, timeout=5)
+    b, _ = manager(tmp_path / "b", lambda u: True, port, timeout=5)
+    assert (await a.start()).status == "started"
+    try:
+        res = await b.start()
+        assert res.status == "unavailable" and "another login" in res.message.lower()
+    finally:
+        await a.cancel()
+        await b.cancel()
+
+
+def test_browser_opener_never_touches_stdout(monkeypatch):
+    """Inside `serve`, stdout is the MCP channel: the browser launcher must not inherit it."""
+    import subprocess
+
+    from eve_mcp.auth import login_manager as lm
+
+    calls = []
+
+    class P:
+        def __init__(self, args, **kw):
+            calls.append((args, kw))
+
+    monkeypatch.setattr(lm.subprocess, "Popen", P)
+    monkeypatch.setattr(lm.shutil, "which", lambda name: "/usr/bin/xdg-open" if name == "xdg-open" else None)
+    assert lm.open_browser_quietly("https://x", platform="linux") is True
+    args, kw = calls[0]
+    assert args == ["/usr/bin/xdg-open", "https://x"]
+    assert kw["stdin"] is kw["stdout"] is kw["stderr"] is subprocess.DEVNULL
+    assert lm.open_browser_quietly("https://x", platform="darwin") is True
+    assert calls[1][0] == ["open", "https://x"] and calls[1][1]["stdout"] is subprocess.DEVNULL
+
+
+def test_no_graphical_browser_returns_false(monkeypatch):
+    from eve_mcp.auth import login_manager as lm
+
+    monkeypatch.setattr(lm.shutil, "which", lambda name: None)
+    monkeypatch.setattr(lm.subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no console browser")))
+    assert lm.open_browser_quietly("https://x", platform="linux") is False

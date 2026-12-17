@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+
 import logging
 import shutil
 import tempfile
@@ -32,6 +34,26 @@ async def latest_meta(http: httpx.AsyncClient) -> SdeMeta:
     return SdeMeta(int(idx["buildNumber"]), str(idx["release"]))
 
 
+def _import(writer, files: dict[str, Path], meta: SdeMeta, progress: Callable[[str], None]):
+    """Import the downloaded tables in one transaction (all of it runs in the calling thread)."""
+    writer.begin()
+    try:
+        writer.create_schema(schema_sql())
+        for name in TABLES:
+            buckets: dict[str, list[tuple]] = {}
+            with open(files[name], "rb") as f:
+                for table, row in read_table(name, f):
+                    buckets.setdefault(table, []).append(row)
+            for table, rows in buckets.items():
+                writer.insert_many(table, rows)
+            progress(f"imported {name}")
+        writer.set_meta(meta)
+        return writer.commit()
+    except BaseException:
+        writer.abort()
+        raise
+
+
 async def update(
     http: httpx.AsyncClient,
     writer,
@@ -55,22 +77,8 @@ async def update(
                         f.write(chunk)
             files[name] = path
             progress(f"downloaded {name} ({path.stat().st_size / 1e6:.1f} MB)")
-        writer.begin()
-        try:
-            writer.create_schema(schema_sql())
-            for name in TABLES:
-                buckets: dict[str, list[tuple]] = {}
-                with open(files[name], "rb") as f:
-                    for table, row in read_table(name, f):
-                        buckets.setdefault(table, []).append(row)
-                for table, rows in buckets.items():
-                    writer.insert_many(table, rows)
-                progress(f"imported {name}")
-            writer.set_meta(meta)
-            installed = writer.commit()
-        except BaseException:
-            writer.abort()
-            raise
+        # The import is CPU/disk work: run it in a thread so a serving process keeps answering requests.
+        installed = await asyncio.to_thread(_import, writer, files, meta, progress)
         if getattr(installed, "name", "").endswith(".next.db"):
             progress("The static database is in use (is the MCP server running?); the update will apply on the next server start.")
         return meta

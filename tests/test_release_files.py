@@ -47,3 +47,9 @@ def test_ci_runs_on_three_oses():
     wf = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
     for os_name in ("ubuntu-latest", "windows-latest", "macos-latest"):
         assert os_name in wf
+
+
+def test_release_refuses_placeholder_client_id():
+    """A release must ship the real shared app's client ID, or every user's login would fail."""
+    wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    assert "DEFAULT_CLIENT_ID == config.PLACEHOLDER_CLIENT_ID" in wf
