@@ -22,9 +22,7 @@ MAX_SUGGESTIONS = 5
 # Common trade-hub nicknames -> NPC station IDs.
 HUB_ALIASES = {
     "jita 4-4": 60003760,
-    "jita": 60003760,
     "amarr 8": 60008494,
-    "amarr": 60008494,
     "dodixie": 60011866,
     "rens": 60004588,
     "hek": 60005686,

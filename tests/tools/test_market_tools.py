@@ -27,9 +27,6 @@ def ids_route(esi_mock):  # noqa: D103
             return httpx.Response(200, json={})
         return httpx.Response(200, json={hit[0]: [{"id": hit[1], "name": hit[2]}]})
 
-    esi_mock.get(f"/universe/stations/{JITA44}/").mock(return_value=httpx.Response(200, json={"system_id": 30000142}))
-    esi_mock.get("/universe/systems/30000142/").mock(return_value=httpx.Response(200, json={"constellation_id": 20000020}))
-    esi_mock.get("/universe/constellations/20000020/").mock(return_value=httpx.Response(200, json={"region_id": FORGE}))
     return esi_mock.post("/universe/ids/").mock(side_effect=handler)
 
 
@@ -119,14 +116,36 @@ async def test_unknown_type_suggestions(app, esi_mock):
     assert 'No match for "Tritaniumm"' in out
 
 
-async def test_station_region_derived(app, esi_mock):
+async def test_station_region_derived(app, services, esi_mock):
+    from eve_mcp.static.repository import SystemInfo
+
+    class Static:
+        def station_system(self, sid):
+            return {60008494: 30002187, JITA44: 30000142}.get(sid)
+
+        def system(self, sid):
+            return {30002187: SystemInfo(30002187, "Amarr", 20000322, 10000043, 1.0)}.get(sid)
+
+        def type_name(self, i):
+            return None
+
+        def type_ids_by_name(self, n):
+            return []
+
+    services.static = Static()
     ids_route(esi_mock)
     names_route(esi_mock, {**NAMES, 60008494: ("Amarr VIII (Oris) - Emperor Family Academy", "station"),
                            10000043: ("Domain", "region")})
-    esi_mock.get("/universe/stations/60008494/").mock(return_value=httpx.Response(200, json={"system_id": 30002187}))
-    esi_mock.get("/universe/systems/30002187/").mock(return_value=httpx.Response(200, json={"constellation_id": 20000322}))
-    esi_mock.get("/universe/constellations/20000322/").mock(return_value=httpx.Response(200, json={"region_id": 10000043}))
     route = esi_mock.get("/markets/10000043/orders/").mock(return_value=httpx.Response(200, json=[]))
     out = await call(app, "get_market_orders", type="Tritanium", station="Amarr 8")
     assert route.call_count == 1
     assert "No orders found" in out
+
+
+async def test_station_without_static_uses_region_arg_with_note(app, esi_mock):
+    ids_route(esi_mock)
+    names_route(esi_mock, NAMES)
+    book_route(esi_mock)
+    out = await call(app, "get_market_orders", type="Tritanium")
+    assert "best sell 5.00 ISK" in out
+    assert "sde update" in out

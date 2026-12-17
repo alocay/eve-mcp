@@ -142,3 +142,21 @@ async def test_post_lookup_allows_asset_names(client):
     with respx.mock:
         respx.post(f"{BASE}/characters/9/assets/names/").mock(return_value=httpx.Response(200, json=[]))
         assert await client.post_lookup("/characters/9/assets/names/", [1], character_id=9) == []
+
+
+@respx.mock
+async def test_cache_control_max_age_when_no_expires(client, clock):
+    route = respx.get(f"{BASE}/y/").mock(
+        return_value=httpx.Response(200, json=1, headers={"Cache-Control": "public, max-age=300"})
+    )
+    await client.get("/y/")
+    clock.t += 200
+    await client.get("/y/")
+    assert route.call_count == 1
+
+
+@respx.mock
+async def test_post_lookup_allows_route(client):
+    route = respx.post(f"{BASE}/route/30000142/30002187").mock(return_value=httpx.Response(200, json={"route": [1]}))
+    assert await client.post_lookup("/route/30000142/30002187", {"preference": "Safer"}) == {"route": [1]}
+    assert route.call_count == 1

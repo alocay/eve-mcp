@@ -31,12 +31,14 @@ def spread_summary(type_label: str, scope: m.MarketScope, orders: list[m.BookOrd
     buys = [o for o in orders if o.is_buy]
     best_sell = sells[0].price if sells else None
     best_buy = buys[0].price if buys else None
-    parts = [f"{type_label} at {scope.label()}:"]
+    head = f"{type_label} at {scope.label()}: "
+    parts = []
     parts.append(f"best sell {isk(best_sell)} ({len(sells)} orders, {num(sum(o.volume_remain for o in sells))} units)")
     parts.append(f"best buy {isk(best_buy)} ({len(buys)} orders, {num(sum(o.volume_remain for o in buys))} units)")
     if best_sell and best_buy:
         parts.append(f"spread {pct((best_sell - best_buy) / best_buy)}")
-    return "; ".join(parts) + "."
+    out = head + "; ".join(parts) + "."
+    return out + (f"\n_{scope.note}_" if scope.note else "")
 
 
 def register(mcp, svc: Services) -> None:
@@ -95,6 +97,8 @@ def register(mcp, svc: Services) -> None:
         ]
         if not r.complete:
             lines.append(f"Only {num(r.filled)} of {num(quantity)} available on the {side} side.")
+        if scope.note:
+            lines.append(f"_{scope.note}_")
         return "\n".join(lines)
 
     @tool(mcp)

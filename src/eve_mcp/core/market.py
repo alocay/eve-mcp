@@ -37,6 +37,7 @@ class BookOrder:
 class MarketScope:
     region: Named | None
     station: Named | None
+    note: str | None = None
 
     @property
     def is_structure(self) -> bool:
@@ -86,23 +87,35 @@ async def market_scope(svc: Services, region: str | None, station: str | None, c
     st = None
     if station and str(station).strip().lower() not in ("all", "none", ""):
         st = await svc.names.resolve(station, ["station", "structure"], ch)
+    note = None
     reg = None
     if st is not None and st.id < STRUCTURE_MIN_ID:
         reg = await region_of_station(svc, st.id, ch)
+        if reg is None:
+            reg = await svc.names.resolve(region or svc.settings.default_region, ["region"], ch)
+            note = (
+                f"Assumed {st.name} is in {reg.name} (static data not installed; "
+                "run `python -m eve_mcp sde update` so stations map to regions automatically)."
+            )
     elif st is None:
         reg = await svc.names.resolve(region or svc.settings.default_region, ["region"], ch)
-    return MarketScope(reg, st)
+    return MarketScope(reg, st, note)
 
 
-async def region_of_system(svc: Services, system_id: int, ch: Character | None = None) -> Named:
-    system = await svc.esi.get(f"/universe/systems/{system_id}/")
-    const = await svc.esi.get(f"/universe/constellations/{system['constellation_id']}/")
-    return await svc.names.name(const["region_id"], ch)
+async def region_of_system(svc: Services, system_id: int, ch: Character | None = None) -> Named | None:
+    if svc.static is None:
+        return None
+    info = svc.static.system(system_id)
+    if info is None:
+        return None
+    return await svc.names.name(info.region_id, ch)
 
 
-async def region_of_station(svc: Services, station_id: int, ch: Character | None = None) -> Named:
-    station = await svc.esi.get(f"/universe/stations/{station_id}/")
-    return await region_of_system(svc, station["system_id"], ch)
+async def region_of_station(svc: Services, station_id: int, ch: Character | None = None) -> Named | None:
+    if svc.static is None:
+        return None
+    system_id = svc.static.station_system(station_id)
+    return await region_of_system(svc, system_id, ch) if system_id else None
 
 
 def _to_book(r: dict) -> BookOrder:

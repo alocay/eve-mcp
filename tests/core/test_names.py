@@ -198,3 +198,12 @@ async def test_resolve_hub_nickname(esi):
     )
     n = await resolver(esi).resolve("jita 4-4", ["station", "structure"])
     assert n.id == JITA44
+
+
+@respx.mock
+async def test_bare_jita_is_the_system(esi):
+    respx.post(f"{BASE}/universe/ids/").mock(
+        return_value=httpx.Response(200, json={"systems": [{"id": 30000142, "name": "Jita"}]})
+    )
+    n = await resolver(esi).resolve("Jita", ["solar_system", "station", "structure"])
+    assert n.id == 30000142

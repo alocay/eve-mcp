@@ -28,6 +28,7 @@ _LOOKUP_POSTS = (
     re.compile(r"^/universe/names/$"),
     re.compile(r"^/universe/ids/$"),
     re.compile(r"^/characters/\d+/assets/names/$"),
+    re.compile(r"^/route/\d+/\d+/?$"),  # route calculation: POST with preferences, changes nothing
 )
 
 
@@ -42,6 +43,13 @@ def _parse_expires(value: str | None) -> float | None:
         return email.utils.parsedate_to_datetime(value).timestamp()
     except (TypeError, ValueError):
         return None
+
+
+def _max_age(value: str | None) -> float | None:
+    if not value:
+        return None
+    m = re.search(r"max-age=(\d+)", value)
+    return float(m.group(1)) if m else None
 
 
 def _error_message(resp: httpx.Response) -> str:
@@ -154,6 +162,9 @@ class EsiClient:
         extra = {"If-None-Match": cached.etag} if cached is not None and cached.etag else None
         resp = await self._send("GET", path, q, character_id, extra_headers=extra)
         expires = _parse_expires(resp.headers.get("Expires"))
+        if expires is None:
+            age = _max_age(resp.headers.get("Cache-Control"))
+            expires = now + age if age else None
         if resp.status_code == 304 and cached is not None:
             cached.expires_at = expires or now
             cached.etag = resp.headers.get("ETag", cached.etag)
