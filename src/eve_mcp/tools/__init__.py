@@ -6,7 +6,7 @@ from eve_mcp.services import Services
 
 
 def register_tools(mcp, svc: Services) -> None:
-    from eve_mcp.tools import helpers, orders, wallet
+    from eve_mcp.tools import helpers, market, orders, wallet
 
-    for module in (helpers, wallet, orders):
+    for module in (helpers, wallet, orders, market):
         module.register(mcp, svc)
