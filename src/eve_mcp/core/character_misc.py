@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 
 from eve_mcp.auth.provider import Character
+from eve_mcp.core import industry as ind
 from eve_mcp.core import market as m
 from eve_mcp.core.names import Named
 from eve_mcp.format.tables import parse_dt
@@ -17,8 +18,9 @@ MINING_SCOPE = "esi-industry.read_character_mining.v1"
 PLANETS_SCOPE = "esi-planets.manage_planets.v1"
 LOYALTY_SCOPE = "esi-characters.read_loyalty.v1"
 SKILLQUEUE_SCOPE = "esi-skills.read_skillqueue.v1"
-LP_PRICE_CONCURRENCY = 8
+LP_PRICE_CONCURRENCY = 16
 LP_MAX_PRICED_TYPES = 150
+LP_ESTIMATE_MARGIN = 0.4  # re-check offers estimated within 40% of the cut-off
 
 
 # ------------------------------------------------------------------ mining
@@ -113,36 +115,86 @@ class LpOffer:
     isk_per_lp: float | None  # None = some item has no sell orders
 
 
-async def lp_offers(svc: Services, corp_id: int, scope: m.MarketScope, ch: Character | None, filter_name: str | None) -> list[LpOffer]:
+@dataclass
+class LpResult:
+    ranked: list[LpOffer]  # exact ISK/LP best first, then candidates with no sell orders
+    lower: int  # offers ranked lower by estimate (not priced at the hub)
+    unpriced_types: int  # distinct types skipped because of LP_MAX_PRICED_TYPES
+
+
+def _within_margin(estimate: float, cutoff: float) -> bool:
+    """True if an estimate is close enough to the cut-off that the real hub price could change its rank."""
+    return estimate >= cutoff - LP_ESTIMATE_MARGIN * abs(cutoff)
+
+
+async def lp_offers(
+    svc: Services, corp_id: int, scope: m.MarketScope, ch: Character | None, filter_name: str | None, limit: int
+) -> LpResult:
+    """Rank a corporation's LP offers by ISK/LP.
+
+    Hybrid: every offer is estimated from CCP's average prices (one request for all items), then the
+    estimated top `limit` plus every offer within LP_ESTIMATE_MARGIN of the cut-off is priced exactly from the
+    hub's order book. ISK/LP shown is always exact; an offer can only be missed if its hub price is far above
+    CCP's average.
+    """
     raw = await svc.esi.get(f"/loyalty/stores/{corp_id}/offers/")
+    raw = [r for r in raw if r.get("lp_cost")]
     type_ids = {r["type_id"] for r in raw} | {i["type_id"] for r in raw for i in r.get("required_items", [])}
     named = await svc.names.names(type_ids, ch)
     if filter_name:
         f = filter_name.lower()
         raw = [r for r in raw if f in named[r["type_id"]].name.lower()]
-    wanted = sorted({r["type_id"] for r in raw} | {i["type_id"] for r in raw for i in r.get("required_items", [])})
-    wanted = wanted[:LP_MAX_PRICED_TYPES]
+
+    def req(r):
+        return [(i["type_id"], int(i["quantity"])) for i in r.get("required_items", [])]
+
+    def isk_per_lp(r, price: dict[int, float | None]) -> float | None:
+        needed = [r["type_id"]] + [t for t, _ in req(r)]
+        if any(price.get(t) is None for t in needed):
+            return None
+        cost = float(r.get("isk_cost", 0)) + sum(price[t] * q for t, q in req(r))
+        return (price[r["type_id"]] * r["quantity"] - cost) / r["lp_cost"]
+
+    def make(r, ipl: float | None) -> LpOffer:
+        return LpOffer(r["offer_id"], named[r["type_id"]], int(r["quantity"]), int(r["lp_cost"]),
+                       float(r.get("isk_cost", 0)), [(named[t], q) for t, q in req(r)], ipl)
+
+    # 1. estimate everything from CCP's average prices (single request, cached by ESI for an hour)
+    averages = {t: (v.get("average_price") or None) for t, v in (await ind.adjusted_prices(svc)).items()}
+    estimated = sorted(((e, r) for r in raw if (e := isk_per_lp(r, averages)) is not None), key=lambda x: -x[0])
+    no_estimate = [r for r in raw if isk_per_lp(r, averages) is None]
+
+    # 2. candidates: the estimated top `limit`, plus anything within the margin of the cut-off
+    if len(estimated) > limit:
+        cutoff = estimated[limit - 1][0]
+        candidates = [r for e, r in estimated if _within_margin(e, cutoff)]
+    else:
+        candidates = [r for _, r in estimated]
+
+    # 3. price candidates exactly at the hub, best estimate first, within the type cap
+    wanted: list[int] = []
+    skipped: set[int] = set()
+    for r in candidates:
+        types = [t for t in [r["type_id"]] + [t for t, _ in req(r)] if t not in wanted]
+        if len(wanted) + len(types) > LP_MAX_PRICED_TYPES:
+            skipped.update(types)
+        else:
+            wanted.extend(types)
     sem = asyncio.Semaphore(LP_PRICE_CONCURRENCY)
 
     async def best_sell(tid: int) -> tuple[int, float | None]:
         async with sem:
             orders = await m.book(svc, tid, scope, "sell", ch)
-            return tid, orders[0].price if orders else None
+        return tid, (orders[0].price if orders else None)
 
-    prices = dict(await asyncio.gather(*(best_sell(t) for t in wanted)))
-    offers = []
-    for r in raw:
-        req = [(named[i["type_id"]], int(i["quantity"])) for i in r.get("required_items", [])]
-        needed = [r["type_id"]] + [i["type_id"] for i in r.get("required_items", [])]
-        ipl = None
-        if all(prices.get(t) is not None for t in needed) and r.get("lp_cost"):
-            value = prices[r["type_id"]] * r["quantity"]
-            cost = float(r.get("isk_cost", 0)) + sum(prices[i["type_id"]] * i["quantity"] for i in r.get("required_items", []))
-            ipl = (value - cost) / r["lp_cost"]
-        offers.append(LpOffer(r["offer_id"], named[r["type_id"]], int(r["quantity"]), int(r.get("lp_cost", 0)),
-                              float(r.get("isk_cost", 0)), req, ipl))
-    offers.sort(key=lambda o: (o.isk_per_lp is None, -(o.isk_per_lp or 0)))
-    return offers
+    hub = dict(await asyncio.gather(*(best_sell(t) for t in wanted)))
+    exact, no_market = [], []
+    for r in candidates:
+        ipl = isk_per_lp(r, hub)
+        (exact if ipl is not None else no_market).append(make(r, ipl))
+    exact.sort(key=lambda o: -o.isk_per_lp)
+    no_market += [make(r, None) for r in no_estimate]
+    return LpResult(exact + no_market, len(estimated) - len(candidates), len(skipped))
 
 
 # ------------------------------------------------------------------ skill queue

@@ -144,7 +144,8 @@ structure aliases work as station names.
 - `get_market_history(type, region="The Forge", days=30)`
 - `get_structure_market(structure, type?)` — player-structure markets you can access
 - `get_adjusted_prices(types)`, `get_cost_indices(systems)` — job fee inputs
-- `get_lp_offers(corporation, filter_name?)` — LP store ranked by ISK/LP
+- `get_lp_offers(corporation, filter_name?, limit=20)` — LP store ranked by ISK/LP: estimated from CCP average
+  prices, then the top offers priced exactly at Jita (shown ISK/LP is exact)
 - `get_route(origin, destination, preference="shortest|safer|less_secure")` — jumps, security, recent kills
 
 **Static data (needs `sde update`)**
