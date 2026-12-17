@@ -83,8 +83,11 @@ def _logout(cfg, name: str | None) -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(prog="python -m eve_mcp", description="Read-only EVE ESI MCP server")
-    sub = parser.add_subparsers(dest="cmd", required=True)
+    from eve_mcp import __version__
+
+    parser = argparse.ArgumentParser(prog="eve-mcp", description="Read-only EVE ESI MCP server")
+    parser.add_argument("--version", action="version", version=f"eve-mcp {__version__}")
+    sub = parser.add_subparsers(dest="cmd")
     p_login = sub.add_parser("login", help="log in a character via EVE SSO (opens browser)")
     p_login.add_argument("--no-browser", action="store_true", help="print the URL instead of opening a browser")
     p_login.add_argument("--timeout", type=int, default=120, help="seconds to wait for the browser (default 120)")
@@ -98,6 +101,8 @@ def main(argv: list[str] | None = None) -> int:
     p_sde.add_argument("action", choices=["update", "status"])
     p_serve.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
+    if args.cmd is None:  # `uvx eve-mcp` with no command runs the server
+        args = parser.parse_args(["serve"])
 
     configure_logging("WARNING" if args.cmd != "serve" else args.log_level)
     cfg = load_config()

@@ -61,3 +61,21 @@ def test_login_timeout_flag_parsed(monkeypatch, tmp_path):
     assert seen["timeout"] == 45
     assert m.main(["login"]) == 0
     assert seen["timeout"] == 120
+
+
+def test_version_flag(capsys):
+    import pytest
+
+    from eve_mcp import __version__
+
+    with pytest.raises(SystemExit) as e:
+        main(["--version"])
+    assert e.value.code == 0
+    assert capsys.readouterr().out.strip() == f"eve-mcp {__version__}"
+
+
+def test_no_subcommand_means_serve(monkeypatch):
+    seen = {}
+    monkeypatch.setattr("eve_mcp.transports.stdio.run_stdio", lambda cfg: seen.setdefault("ran", True))
+    assert main([]) == 0
+    assert seen == {"ran": True}
