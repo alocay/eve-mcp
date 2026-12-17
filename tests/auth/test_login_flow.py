@@ -83,3 +83,56 @@ async def test_login_flow_timeout(tmp_path):
     with pytest.raises(SsoError) as e:
         await run_login(cfg, MemStore(), FakeSso(), open_browser=lambda u: True, port=free_port(), timeout=0.5)
     assert "timed out" in str(e.value).lower()
+
+
+async def test_login_timeout_explains_likely_causes(tmp_path):
+    cfg = load_config(tmp_path / "config.toml")
+    with pytest.raises(SsoError) as e:
+        await run_login(cfg, MemStore(), FakeSso(), open_browser=lambda u: True, port=free_port(), timeout=0.3)
+    msg = str(e.value)
+    assert "scope" in msg and "is not valid" in msg  # EVE's error page wording
+    assert "client_id" in msg and "http://localhost:8765/callback" in msg
+
+
+async def test_login_announces_how_to_cancel(tmp_path):
+    cfg = load_config(tmp_path / "config.toml")
+    said = []
+    with pytest.raises(SsoError):
+        await run_login(cfg, MemStore(), FakeSso(), open_browser=lambda u: True, port=free_port(), timeout=0.3,
+                        announce=said.append, waiting=said.append)
+    assert any("Ctrl+C" in s and "0 min" not in s for s in said)
+
+
+async def test_login_cancel_is_prompt_and_frees_port(tmp_path):
+    import asyncio
+
+    cfg = load_config(tmp_path / "config.toml")
+    port = free_port()
+    task = asyncio.create_task(
+        run_login(cfg, MemStore(), FakeSso(), open_browser=lambda u: True, port=port, timeout=60)
+    )
+    await asyncio.sleep(0.3)
+    t0 = time.monotonic()
+    task.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await task
+    assert time.monotonic() - t0 < 2
+    s = socket.socket()
+    s.bind(("127.0.0.1", port))  # listener closed
+    s.close()
+
+
+async def test_login_error_description_shown(tmp_path):
+    cfg = load_config(tmp_path / "config.toml")
+    port = free_port()
+
+    def ob(url):
+        def hit():
+            time.sleep(0.2)
+            httpx.get(f"http://127.0.0.1:{port}/callback?error=invalid_scope&error_description=The+requested+scope+is+not+valid")
+        threading.Thread(target=hit, daemon=True).start()
+        return True
+
+    with pytest.raises(SsoError) as e:
+        await run_login(cfg, MemStore(), FakeSso(), open_browser=ob, port=port, timeout=10)
+    assert "invalid_scope" in str(e.value) and "The requested scope is not valid" in str(e.value)

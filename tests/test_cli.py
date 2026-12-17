@@ -36,3 +36,21 @@ def test_logout_deletes_token(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr("eve_mcp.__main__.default_token_store", lambda home: store)
     assert main(["logout"]) == 0
     assert store.get_refresh(7) is None
+
+
+def test_login_timeout_flag_parsed(monkeypatch, tmp_path):
+    import eve_mcp.__main__ as m
+
+    seen = {}
+
+    async def fake_login(cfg, no_browser, timeout):
+        seen["timeout"] = timeout
+        return 0
+
+    monkeypatch.setenv("EVE_MCP_CLIENT_ID", "c")
+    monkeypatch.setenv("EVE_MCP_CONTACT", "x")
+    monkeypatch.setattr(m, "_login", fake_login)
+    assert m.main(["login", "--timeout", "45"]) == 0
+    assert seen["timeout"] == 45
+    assert m.main(["login"]) == 0
+    assert seen["timeout"] == 120

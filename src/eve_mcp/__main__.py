@@ -20,7 +20,7 @@ def _err(msg: str) -> None:
     print(msg, file=sys.stderr)
 
 
-async def _login(cfg, no_browser: bool) -> int:
+async def _login(cfg, no_browser: bool, timeout: float) -> int:
     from eve_mcp.auth.login_flow import run_login
     from eve_mcp.auth.sso import SsoClient, SsoError
 
@@ -33,7 +33,7 @@ async def _login(cfg, no_browser: bool) -> int:
 
         opener = (lambda u: True) if no_browser else None
         try:
-            kwargs = {"announce": announce}
+            kwargs = {"announce": announce, "waiting": print, "timeout": timeout}
             if opener:
                 kwargs["open_browser"] = opener
             ident = await run_login(cfg, store, sso, **kwargs)
@@ -87,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
     sub = parser.add_subparsers(dest="cmd", required=True)
     p_login = sub.add_parser("login", help="log in a character via EVE SSO (opens browser)")
     p_login.add_argument("--no-browser", action="store_true", help="print the URL instead of opening a browser")
+    p_login.add_argument("--timeout", type=int, default=120, help="seconds to wait for the browser (default 120)")
     p_logout = sub.add_parser("logout", help="delete stored login(s)")
     p_logout.add_argument("--character")
     p_who = sub.add_parser("whoami", help="show configured characters and granted scopes")
@@ -108,7 +109,11 @@ def main(argv: list[str] | None = None) -> int:
         return 2
 
     if args.cmd == "login":
-        return asyncio.run(_login(cfg, args.no_browser))
+        try:
+            return asyncio.run(_login(cfg, args.no_browser, args.timeout))
+        except KeyboardInterrupt:
+            _err("Login cancelled.")
+            return 1
     if args.cmd == "whoami":
         return asyncio.run(_whoami(cfg, args.offline))
     if args.cmd == "logout":

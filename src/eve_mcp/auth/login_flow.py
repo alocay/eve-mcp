@@ -12,7 +12,22 @@ from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
 from eve_mcp.auth.sso import CharacterIdentity, SsoError, authorize_url, make_pkce
-from eve_mcp.config import SCOPES, CharacterEntry, Config, save_characters
+from eve_mcp.config import CALLBACK_URL, SCOPES, CharacterEntry, Config, save_characters
+
+DEFAULT_TIMEOUT = 120
+POLL_SECONDS = 0.2
+
+
+def _timeout_message(timeout: float) -> str:
+    return (
+        f"Login timed out after {int(timeout)}s without EVE redirecting back.\n"
+        "Common causes:\n"
+        "  - EVE showed an error page such as \"The requested '<scope>' scope is not valid\": that scope is not\n"
+        "    enabled on your app at developers.eveonline.com (tick it, save, wait a few minutes, retry).\n"
+        "  - client_id in config.toml belongs to a different app than the one you edited.\n"
+        f"  - The app's callback URL is not exactly {CALLBACK_URL}\n"
+        "  - The login page was closed or not finished."
+    )
 
 
 class _CallbackResult:
@@ -20,6 +35,7 @@ class _CallbackResult:
         self.code: str | None = None
         self.state: str | None = None
         self.error: str | None = None
+        self.error_description: str | None = None
         self.event = threading.Event()
         self.page = "Login received. You can close this tab."
 
@@ -36,6 +52,7 @@ def _make_handler(result: _CallbackResult):
             result.code = q.get("code")
             result.state = q.get("state")
             result.error = q.get("error")
+            result.error_description = q.get("error_description")
             result.event.set()
             # wait briefly for the main flow to finish so the page can show the outcome
             done = getattr(result, "done", None)
@@ -60,8 +77,9 @@ async def run_login(
     sso,
     open_browser: Callable[[str], bool] = webbrowser.open,
     port: int = 8765,
-    timeout: float = 300,
+    timeout: float = DEFAULT_TIMEOUT,
     announce: Callable[[str], None] = lambda s: None,
+    waiting: Callable[[str], None] = lambda s: None,
 ) -> CharacterIdentity:
     verifier, challenge = make_pkce()
     state = secrets.token_urlsafe(24)
@@ -78,12 +96,21 @@ async def run_login(
     try:
         announce(url)
         open_browser(url)
-        got = await asyncio.to_thread(result.event.wait, timeout)
-        if not got:
-            raise SsoError(f"Login timed out after {int(timeout)}s waiting for the browser callback")
+        waiting(
+            f"Waiting up to {max(1, round(timeout / 60))} min for EVE to redirect back. "
+            "If EVE shows an error page instead, press Ctrl+C."
+        )
+        # Poll instead of blocking a worker thread, so Ctrl+C / cancellation returns immediately.
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + timeout
+        while not result.event.is_set():
+            if loop.time() >= deadline:
+                raise SsoError(_timeout_message(timeout))
+            await asyncio.sleep(POLL_SECONDS)
         try:
             if result.error:
-                raise SsoError(f"EVE SSO returned error: {result.error}")
+                detail = f": {result.error_description}" if result.error_description else ""
+                raise SsoError(f"EVE SSO returned error {result.error}{detail}")
             if not result.state or not secrets.compare_digest(result.state, state):
                 raise SsoError("Login state mismatch (possible stale or forged callback); try again")
             if not result.code:
@@ -101,6 +128,6 @@ async def run_login(
             raise
     finally:
         result.done.set()
-        await asyncio.sleep(0.05)
+        await asyncio.sleep(0.05)  # let the callback page render the outcome
         server.shutdown()
         server.server_close()

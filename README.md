@@ -175,6 +175,9 @@ structure aliases work as station names.
 - **Station shown in the wrong region / no orders**: install static data (step 5).
 - **Fee numbers look off**: formulas are in `src/eve_mcp/core/fees.py` (one place); CCP occasionally
   changes them.
+- **Login sits waiting / EVE shows "The requested '…' scope is not valid"**: that scope isn't enabled
+  on your app. Tick it at developers.eveonline.com, save, wait a few minutes, retry. Press Ctrl+C to
+  stop waiting (login gives up by itself after 2 minutes; `--timeout <seconds>` to change).
 - **Port 8765 in use during login**: close whatever uses it (or a stuck previous login) and retry.
 
 ## Development
