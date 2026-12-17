@@ -18,11 +18,12 @@ def register_tools(mcp, svc: Services) -> None:
         navigation,
         orders,
         static,
+        status,
         wallet,
     )
 
     for module in (
-        helpers, wallet, orders, market, assets, industry, fees, fittings, contracts, navigation, character_misc, static,
+        helpers, wallet, orders, market, assets, industry, fees, fittings, contracts, navigation, character_misc, static, status,
     ):
         module.register(mcp, svc)
     market.register_structure(mcp, svc)

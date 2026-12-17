@@ -5,6 +5,9 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -62,10 +65,29 @@ def build_services(cfg: Config) -> Services:
     static = open_static(cfg)
     settings = AppSettings(structure_aliases={a.name.lower(): a for a in cfg.structures})
     names = NameResolver(esi, provider, static=static, aliases={a.name: a.id for a in cfg.structures})
-    return Services(esi=esi, provider=provider, names=names, static=static, settings=settings)
+    return Services(
+        esi=esi,
+        provider=provider,
+        names=names,
+        static=static,
+        settings=settings,
+        data_dir=cfg.home,
+        token_storage=getattr(store, "kind", type(store).__name__),
+    )
+
+
+def write_start_marker(home: Path) -> None:
+    """Record each server start in the data folder (also shows whether a packaged client redirects our writes)."""
+    try:
+        home.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        (home / ".last-server-start").write_text(f"started {stamp} pid {os.getpid()}\n", encoding="utf-8")
+    except OSError as exc:
+        log.warning("Could not write start marker in %s: %s", home, exc)
 
 
 def run_stdio(cfg: Config) -> None:
+    write_start_marker(cfg.home)
     services = build_services(cfg)
 
     @contextlib.asynccontextmanager

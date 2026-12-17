@@ -1,4 +1,4 @@
-"""Refresh-token storage: Windows Credential Manager via keyring, user-only file fallback."""
+"""Refresh-token storage: the OS credential store via keyring, user-only file fallback."""
 
 from __future__ import annotations
 
@@ -28,7 +28,7 @@ class TokenStore(Protocol):
 
 
 class KeyringTokenStore:
-    kind = "Windows Credential Manager (keyring)"
+    kind = "system credential store (keyring)"
 
     def __init__(self, service: str = SERVICE):
         self.service = service

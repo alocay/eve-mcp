@@ -1,0 +1,24 @@
+from pathlib import Path
+
+from eve_mcp import __version__
+
+from .conftest import call
+
+
+async def test_server_status_reports_folder_and_characters(app, services):
+    services.data_dir = Path("/data/eve-mcp")
+    services.token_storage = "system credential store (keyring)"
+    out = await call(app, "server_status")
+    assert f"eve-mcp {__version__}" in out
+    assert str(Path("/data/eve-mcp")) in out
+    assert "Dexter Roark (2112000001)" in out
+    assert "system credential store (keyring)" in out
+    assert "Game data: not installed" in out
+
+
+def test_start_marker_written(tmp_path):
+    from eve_mcp.transports.stdio import write_start_marker
+
+    write_start_marker(tmp_path)
+    text = (tmp_path / ".last-server-start").read_text(encoding="utf-8")
+    assert "pid" in text and "started" in text
