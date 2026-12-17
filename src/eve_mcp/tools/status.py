@@ -20,7 +20,7 @@ def register(mcp, svc: Services) -> None:
             "Characters: " + (", ".join(f"{c.name} ({c.id})" for c in chars) if chars else "none logged in"),
         ]
         meta = svc.static.meta() if svc.static is not None else None
-        lines.append(f"Game data: build {meta.build} ({meta.release})" if meta else "Game data: not installed")
+        lines.append(f"Game data: build {meta.build_number} ({meta.release})" if meta else "Game data: not installed")
         if svc.sde_notice:
             lines.append(svc.sde_notice)
         return "\n".join(lines)

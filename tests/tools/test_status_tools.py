@@ -22,3 +22,15 @@ def test_start_marker_written(tmp_path):
     write_start_marker(tmp_path)
     text = (tmp_path / ".last-server-start").read_text(encoding="utf-8")
     assert "pid" in text and "started" in text
+
+
+async def test_server_status_with_game_data_installed(app, services):
+    from eve_mcp.static.repository import SdeMeta
+
+    class Static:
+        def meta(self):
+            return SdeMeta(3857798, "20261217T111834Z", "2026-12-17T12:00:00+00:00")
+
+    services.static = Static()
+    out = await call(app, "server_status")
+    assert "Game data: build 3857798 (20261217T111834Z)" in out
