@@ -84,7 +84,22 @@ re-grant scopes. Other commands:
 .venv\Scripts\python -m eve_mcp logout      # delete stored login(s)
 ```
 
-## 5. Add to Claude desktop
+## 5. Install static game data (SDE)
+
+ESI no longer serves static universe data (stations, systems, security, blueprints...), so the
+server keeps a local copy of the parts it needs from CCP's official Static Data Export:
+
+```powershell
+.venv\Scripts\python -m eve_mcp sde update    # downloads ~220 MB once, keeps a ~15 MB database
+.venv\Scripts\python -m eve_mcp sde status    # installed vs latest build
+```
+
+It is stored in `%APPDATA%\eve-mcp\sde\static.db`. Re-run `sde update` after game patches; tool
+output tells you when a newer build is out (the server checks CCP's build number at startup and never
+downloads on its own). Without it, the server still works but cannot map stations to regions, show
+system security, blueprint materials, reprocessing, PI schematic names or asset categories.
+
+## 6. Add to Claude desktop
 
 Edit `%APPDATA%\Claude\claude_desktop_config.json` (Claude → Settings → Developer → Edit Config):
 
@@ -107,15 +122,35 @@ Authenticated tools take an optional `character` (defaults to `default_character
 are accepted everywhere; `Jita 4-4`, `Amarr 8`, `Dodixie`, `Rens`, `Hek` and your configured
 structure aliases work as station names.
 
-**Character**
+**Character — trading**
 - `get_wallet_balance`, `get_wallet_journal(days=30)`, `get_transactions(days=30)`
-- `get_my_orders(include_history=false)`
+- `get_my_orders(include_history=false)` — open orders; optionally filled/expired/cancelled history
+- `get_trade_fees(station)` — your sales tax and broker fee (skills + standings; structures from config)
+- `get_contracts(status="outstanding", type?)`
 
-**Public market**
-- `get_market_orders(type, region="The Forge", station="Jita IV - Moon 4 - Caldari Navy Assembly Plant", side="all", limit=20)` — `station="all"` for the whole region
+**Character — industry & assets**
+- `get_assets(filter_name?, location?, category?, group?)` — grouped by location, containers resolved, BPC runs, m³
+- `get_blueprints(filter_name?)` — BPO/BPC, runs, ME/TE, location
+- `get_industry_jobs(include_completed=false)`
+- `get_mining_ledger(days=30)`, `get_planets()` (PI colonies, extractor expiry)
+
+**Character — other**
+- `get_fittings(filter_name?)`, `price_fitting(fitting, station=Jita 4-4)`
+- `get_loyalty_points()`, `get_skill_queue()`, `get_location()`
+
+**Public market & industry**
+- `get_market_orders(type, region="The Forge", station="Jita IV - Moon 4 - Caldari Navy Assembly Plant", side="all", limit=20)` — `station="all"` for the whole region; PLEX automatically uses the global PLEX market
 - `get_market_depth(type, quantity, side="sell")` — cost to buy / proceeds to sell a quantity now
 - `get_market_history(type, region="The Forge", days=30)`
-- `get_structure_market(structure, type?)`
+- `get_structure_market(structure, type?)` — player-structure markets you can access
+- `get_adjusted_prices(types)`, `get_cost_indices(systems)` — job fee inputs
+- `get_lp_offers(corporation, filter_name?)` — LP store ranked by ISK/LP
+- `get_route(origin, destination, preference="shortest|safer|less_secure")` — jumps, security, recent kills
+
+**Static data (needs `sde update`)**
+- `get_blueprint_materials(blueprint, runs=1, me?, te?, material_bonus=0)` — exact materials (ME and
+  structure bonus applied), job time, skills; uses your best owned ME/TE by default
+- `get_reprocessing(type, quantity=1, yield_pct?)`
 
 **Helpers**
 - `list_characters`, `resolve_ids(names)`, `resolve_names(ids)`
@@ -135,6 +170,11 @@ structure aliases work as station names.
   instead, readable only by your Windows user.
 - **Slow answers / pauses**: the server backs off when ESI's error or rate limits get low (HTTP
   420/429). That's deliberate, to keep your IP from being blocked.
+- **"Static data not installed" / "SDE outdated"**: run `python -m eve_mcp sde update`. If Claude is
+  running, the new data is staged and applied the next time the server starts.
+- **Station shown in the wrong region / no orders**: install static data (step 5).
+- **Fee numbers look off**: formulas are in `src/eve_mcp/core/fees.py` (one place); CCP occasionally
+  changes them.
 - **Port 8765 in use during login**: close whatever uses it (or a stuck previous login) and retry.
 
 ## Development
@@ -144,4 +184,12 @@ structure aliases work as station names.
 .venv\Scripts\python -m pytest
 ```
 
+Live smoke test against real ESI (public tools only, no login needed): `python scripts/smoke.py --public`.
+
 Design: `docs/superpowers/specs/2026-12-17-eve-mcp-design.md`.
+
+### Hosted mode (not built)
+
+The tool layer is separated from the transport so a remote MCP server can be added later:
+`src/eve_mcp/transports/http.py` documents the plan (Streamable HTTP with OAuth on the MCP endpoint,
+per-user character provider, encrypted token store, Postgres static data, shared cache).
