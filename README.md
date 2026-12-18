@@ -2,6 +2,9 @@
 
 <!-- mcp-name: io.github.alocay/eve-online-mcp -->
 
+[![PyPI](https://img.shields.io/pypi/v/eve-online-mcp)](https://pypi.org/project/eve-online-mcp/)
+[![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/eve-online-mcp/)
+
 A local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets your AI agent see your
 EVE Online character's assets, blueprints, wallet, market orders, industry jobs and more, plus public
 market data, through CCP's official ESI API.
@@ -56,10 +59,13 @@ code --add-mcp "{\"name\":\"eve-online\",\"type\":\"stdio\",\"command\":\"uvx\",
 ```
 If the client can't find `uvx`, use its full path (`where uvx` on Windows, `which uvx` elsewhere).
 
+**MCP Registry:** listed as `io.github.alocay/eve-online-mcp`, for clients that browse the
+[MCP Registry](https://registry.modelcontextprotocol.io).
+
 ## Updates
 
 Installs run `eve-online-mcp@latest`, so your client picks up new versions when it starts. To stay on one
-version instead: `uvx eve-online-mcp install --version 0.2.0`. To remove eve-online-mcp: `uvx eve-online-mcp install --uninstall`.
+version instead: `uvx eve-online-mcp install --version 0.1.0`. To remove eve-online-mcp: `uvx eve-online-mcp install --uninstall`.
 
 ## Privacy and what it can see
 
@@ -93,7 +99,7 @@ When you log in, EVE asks you to approve these read-only permissions:
   also revoke access any time at <https://community.eveonline.com/support/third-party-applications/>.
 
 Your data folder (settings, game data, fallback token file):
-- Windows: `%USERPROFILE%\.eve-mcp` (older versions used `%APPDATA%\eve-mcp`; it moves automatically)
+- Windows: `%USERPROFILE%\.eve-mcp`
 - macOS: `~/Library/Application Support/eve-mcp`
 - Linux: `$XDG_DATA_HOME/eve-mcp` (usually `~/.local/share/eve-mcp`)
 
@@ -162,7 +168,7 @@ work as station names.
 Ask your agent for **"eve server status"** first: it shows the version, data folder, logged-in
 characters, where logins are stored, game data state, and the last login result.
 
-- **eve doesn't show up in your client:** restart the client after installing. Check the client's MCP
+- **eve-online doesn't show up in your client:** restart the client after installing. Check the client's MCP
   log (most clients capture each server's stderr; the server logs there only). If it says `uvx` was not
   found, run `uvx eve-online-mcp install` again (it writes uvx's full path), or put the full path in the config.
 - **"Not logged in yet"**: ask your agent to log you in.
