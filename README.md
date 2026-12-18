@@ -2,6 +2,7 @@
 
 <!-- mcp-name: io.github.alocay/eve-online-mcp -->
 
+[![CI](https://github.com/alocay/eve-mcp/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/alocay/eve-mcp/actions/workflows/ci.yml)
 [![PyPI](https://img.shields.io/pypi/v/eve-online-mcp)](https://pypi.org/project/eve-online-mcp/)
 [![Python](https://img.shields.io/badge/python-3.11%2B-blue)](https://pypi.org/project/eve-online-mcp/)
 
