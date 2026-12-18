@@ -6,6 +6,7 @@ from eve_mcp.core import character_misc as cm
 from eve_mcp.core import market as m
 from eve_mcp.format.tables import dt, duration, isk, num, section, table
 from eve_mcp.services import Services
+from eve_mcp.static.autoinstall import unavailable_message
 from eve_mcp.tools._common import character_scope, tool
 from eve_mcp.tools.market import optional_character
 
@@ -54,7 +55,7 @@ def register(mcp, svc: Services) -> None:
                 lines.append("Factories: " + "; ".join(fac))
             parts.append("\n".join(lines))
         head = f"{ch.name}: {len(cols)} colonies" + (f"; {expired} extractor(s) expired" if expired else "") + "."
-        note = "" if svc.static is not None else "\n_Schematic names need static data: run `python -m eve_mcp sde update`._"
+        note = "" if svc.static is not None else f"\n_Schematic names need game data. {unavailable_message(svc.sde_state)}_"
         return head + note + "\n\n" + "\n\n".join(parts)
 
     @tool(mcp)

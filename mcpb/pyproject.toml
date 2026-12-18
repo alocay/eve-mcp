@@ -1,0 +1,6 @@
+# MCP Bundle wrapper: the host installs this release of eve-online-mcp from PyPI with uv and runs src/server.py.
+[project]
+name = "eve-online-mcp-bundle"
+version = "0.1.0"
+requires-python = ">=3.11"
+dependencies = ["eve-online-mcp==0.1.0"]

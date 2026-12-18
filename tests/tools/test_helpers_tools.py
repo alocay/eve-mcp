@@ -18,9 +18,13 @@ async def test_tools_registered(app):
     } <= names
 
 
+LOCAL_STATE_TOOLS = {"login", "logout"}  # change stored logins on this computer, never the game
+
+
 async def test_tools_are_read_only(app):
     for t in await app.list_tools():
-        assert t.annotations is not None and t.annotations.read_only_hint is True, t.name
+        assert t.annotations is not None, t.name
+        assert t.annotations.read_only_hint is (t.name not in LOCAL_STATE_TOOLS), t.name
 
 
 async def test_list_characters(app):
@@ -56,7 +60,7 @@ async def test_tool_returns_login_hint_on_not_logged_in(app, provider):
     provider.get_access_token = boom
     provider.granted_scopes = boom
     out = await call(app, "get_wallet_balance")
-    assert "python -m eve_mcp login" in out
+    assert "log you in" in out
 
 
 async def test_http_transport_not_implemented():
@@ -64,3 +68,26 @@ async def test_http_transport_not_implemented():
 
     with pytest.raises(NotImplementedError):
         run_http(None)
+
+
+async def test_server_and_login_tool_name_eve_online(app):
+    """Agents must connect "log me into EVE" with this server, not ask which "Eve" is meant."""
+    assert "EVE Online" in (app.instructions or "")
+    login = next(t for t in await app.list_tools() if t.name == "login")
+    assert "EVE Online" in login.description
+
+
+def test_server_identifies_as_eve_online(services):
+    from eve_mcp import __version__
+    from eve_mcp.app import build_app
+
+    app = build_app(services)
+    assert app.title == "EVE Online" and "EVE Online" in (app.description or "")
+    assert app.version == __version__
+
+
+async def test_agent_asks_before_opening_login_page_unprompted(app):
+    """A tool failing for lack of login must not open a browser tab the user did not ask for."""
+    text = " ".join((app.instructions or "").split())
+    assert "or a tool says they are not logged in), call `login`" not in text
+    assert "not logged in, ask the user whether to log in" in text

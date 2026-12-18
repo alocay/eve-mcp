@@ -86,7 +86,7 @@ async def test_invalid_grant_becomes_not_logged_in():
     p, *_ = make(sso=FakeSso(clock, fail=InvalidGrant("x")), clock=clock)
     with pytest.raises(NotLoggedIn) as e:
         await p.get_access_token(DEX)
-    assert "python -m eve_mcp login" in str(e.value)
+    assert "log you in" in str(e.value)
     assert "Dexter Roark" in str(e.value)
 
 
@@ -109,7 +109,7 @@ async def test_missing_scope_message():
     with pytest.raises(MissingScope) as e:
         await require_scope(p, ch, "esi-search.search_structures.v1")
     msg = str(e.value)
-    assert "esi-search.search_structures.v1" in msg and "python -m eve_mcp login" in msg
+    assert "esi-search.search_structures.v1" in msg and "log you in" in msg
     await require_scope(p, ch, "esi-wallet.read_character_wallet.v1")
 
 
@@ -127,3 +127,14 @@ def test_no_characters_configured():
     p = LocalCharacterProvider(cfg, MemStore(), FakeSso(Clock()))
     with pytest.raises(NotLoggedIn):
         p.get_character(None)
+
+
+def test_list_characters_sees_logins_from_other_processes(tmp_path):
+    from eve_mcp.auth.provider import LocalCharacterProvider
+    from eve_mcp.config import CharacterEntry, load_config, save_characters
+
+    path = tmp_path / "config.toml"
+    p = LocalCharacterProvider(load_config(path), MemStore(), FakeSso(Clock()))
+    assert p.list_characters() == []
+    save_characters(load_config(path), [CharacterEntry(7, "Dexter Roark")], default="Dexter Roark")
+    assert [c.name for c in p.list_characters()] == ["Dexter Roark"]

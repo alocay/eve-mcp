@@ -136,3 +136,19 @@ async def test_login_error_description_shown(tmp_path):
     with pytest.raises(SsoError) as e:
         await run_login(cfg, MemStore(), FakeSso(), open_browser=ob, port=port, timeout=10)
     assert "invalid_scope" in str(e.value) and "The requested scope is not valid" in str(e.value)
+
+
+async def test_login_keeps_characters_added_by_another_process(tmp_path):
+    """Each client runs its own process with its own Config; a login must not drop the other's characters."""
+    from eve_mcp.config import save_characters
+
+    path = tmp_path / "config.toml"
+    mine = load_config(path)  # this process started before the other one logged in
+    other = load_config(path)
+    save_characters(other, [CharacterEntry(99, "Alt Char")], default="Alt Char")
+    port = free_port()
+    ob, _ = browser(port)
+    await run_login(mine, MemStore(), FakeSso(), open_browser=ob, port=port, timeout=10)
+    names = [c.name for c in load_config(path).characters]
+    assert names == ["Alt Char", "Dexter Roark"]
+    assert [c.name for c in mine.characters] == ["Alt Char", "Dexter Roark"]

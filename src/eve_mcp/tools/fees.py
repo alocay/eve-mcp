@@ -8,6 +8,7 @@ from eve_mcp.core.names import STRUCTURE_MIN_ID
 from eve_mcp.format.tables import pct
 from eve_mcp.services import DEFAULT_STATION, Services
 from eve_mcp.tools._common import tool
+from eve_mcp.static.autoinstall import unavailable_message
 
 
 def register(mcp, svc: Services) -> None:
@@ -31,7 +32,7 @@ def register(mcp, svc: Services) -> None:
                 owner = svc.static.station_owner(st.id)
                 faction = svc.static.corporation_faction(owner) if owner else None
             if owner is None:
-                notes.append("Station owner unknown (static data not installed: run `python -m eve_mcp sde update`); standings ignored.")
+                notes.append(f"Station owner unknown, so standings were ignored. {unavailable_message(svc.sde_state)}")
             corp_st = standings.get(owner, 0.0) if owner else 0.0
             fac_st = standings.get(faction, 0.0) if faction else 0.0
         fees = f.compute_fees(skills, fac_st, corp_st)

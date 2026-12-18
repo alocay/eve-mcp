@@ -1,10 +1,17 @@
 from eve_mcp.__main__ import main
 
 
-def test_login_without_config_exits_2(capsys):
+def test_login_with_placeholder_client_id_exits_2(capsys, monkeypatch):
+    from eve_mcp import config
+
+    monkeypatch.setattr(config, "DEFAULT_CLIENT_ID", config.PLACEHOLDER_CLIENT_ID)
     assert main(["login"]) == 2
-    err = capsys.readouterr().err
-    assert "client_id" in err and "user_agent_contact" in err
+    assert "shared EVE app client ID is not set" in capsys.readouterr().err
+
+
+def test_whoami_works_without_any_config(capsys):
+    assert main(["whoami", "--offline"]) == 0
+    assert "No characters logged in" in capsys.readouterr().out
 
 
 def test_whoami_lists_characters_without_tokens(tmp_path, monkeypatch, capsys):
@@ -54,3 +61,28 @@ def test_login_timeout_flag_parsed(monkeypatch, tmp_path):
     assert seen["timeout"] == 45
     assert m.main(["login"]) == 0
     assert seen["timeout"] == 120
+
+
+def test_version_flag(capsys):
+    import pytest
+
+    from eve_mcp import __version__
+
+    with pytest.raises(SystemExit) as e:
+        main(["--version"])
+    assert e.value.code == 0
+    assert capsys.readouterr().out.strip() == f"eve-online-mcp {__version__}"
+
+
+def test_no_subcommand_means_serve(monkeypatch):
+    seen = {}
+    monkeypatch.setattr("eve_mcp.transports.stdio.run_stdio", lambda cfg: seen.setdefault("ran", True))
+    assert main([]) == 0
+    assert seen == {"ran": True}
+
+
+def test_install_subcommand_delegates(monkeypatch):
+    seen = {}
+    monkeypatch.setattr("eve_mcp.install.installer.run_install", lambda argv: seen.setdefault("argv", argv) and 0)
+    assert main(["install", "--list", "--client", "cursor"]) == 0
+    assert seen["argv"] == ["--list", "--client", "cursor"]

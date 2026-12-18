@@ -1,9 +1,9 @@
-"""Configuration: %APPDATA%\\eve-mcp\\config.toml plus environment overrides."""
+"""Configuration: config.toml in the data folder (see eve_mcp.paths) plus environment overrides."""
 
 from __future__ import annotations
 
+import logging
 import os
-import sys
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -11,6 +11,13 @@ from pathlib import Path
 from eve_mcp import __version__
 
 CALLBACK_URL = "http://localhost:8765/callback"
+
+# The shared EVE application owned by the project. PKCE public client: the ID is public by design and there is
+# no client secret. Replace the placeholder with the registered app's client ID before release.
+PLACEHOLDER_CLIENT_ID = "REPLACE_WITH_SHARED_APP_CLIENT_ID"
+DEFAULT_CLIENT_ID = "6ef5cb9b373a411598fcb27cb50e3989"
+# ESI asks for a way to reach the application's developer.
+DEFAULT_CONTACT = "https://github.com/alocay/eve-mcp"
 DEFAULT_COMPATIBILITY_DATE = "2026-12-01"
 
 SCOPES: tuple[str, ...] = (
@@ -62,35 +69,38 @@ class Config:
     home: Path = field(default_factory=lambda: home_dir())
     path: Path = field(default_factory=lambda: home_dir() / "config.toml")
 
-    def user_agent(self) -> str:
-        contact = self.user_agent_contact or "no contact configured"
-        parts = [contact]
-        if self.default_character:
-            parts.append(f"+character:{self.default_character}")
-        major_minor = ".".join(__version__.split(".")[:2])
-        return f"eve-mcp/{major_minor} ({'; '.join(parts)})"
+    def effective_client_id(self) -> str:
+        """Env/config override, else the shared app's built-in client ID (looked up at call time)."""
+        return self.client_id or DEFAULT_CLIENT_ID
 
-    def require_ready(self) -> None:
-        missing = []
-        if not self.client_id:
-            missing.append("client_id")
-        if not self.user_agent_contact:
-            missing.append("user_agent_contact")
-        if missing:
-            raise ConfigError(
-                f"Missing {', '.join(missing)} in {self.path} "
-                "(or set EVE_MCP_CLIENT_ID / EVE_MCP_CONTACT). See README setup."
-            )
+    def client_id_is_placeholder(self) -> bool:
+        return self.effective_client_id() == PLACEHOLDER_CLIENT_ID
+
+    def user_agent(self) -> str:
+        parts = [self.user_agent_contact or f"+{DEFAULT_CONTACT}"]
+        if self.default_character:
+            parts.append(f"character:{self.default_character}")
+        major_minor = ".".join(__version__.split(".")[:2])
+        return f"eve-online-mcp/{major_minor} ({'; '.join(parts)})"
+
+
+
+_migrated = False
 
 
 def home_dir() -> Path:
-    env = os.environ.get("EVE_MCP_HOME")
-    if env:
-        return Path(env)
-    if sys.platform == "win32":
-        base = os.environ.get("APPDATA") or str(Path.home() / "AppData" / "Roaming")
-        return Path(base) / "eve-mcp"
-    return Path.home() / ".config" / "eve-mcp"
+    """The data folder for this OS (see eve_mcp.paths); moves an older install there once per process."""
+    global _migrated
+    from eve_mcp.paths import data_dir, legacy_dirs, migrate_legacy
+
+    target = data_dir()
+    if not _migrated and not os.environ.get("EVE_MCP_HOME"):
+        _migrated = True
+        try:
+            migrate_legacy(target, legacy_dirs())
+        except OSError as exc:  # never block startup on a migration problem
+            logging.getLogger(__name__).warning("Could not migrate old eve-mcp data: %s", exc)
+    return target
 
 
 def config_path() -> Path:

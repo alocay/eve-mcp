@@ -5,6 +5,7 @@ from __future__ import annotations
 from eve_mcp.core import assets as a
 from eve_mcp.format.tables import num, table
 from eve_mcp.services import Services
+from eve_mcp.static.autoinstall import unavailable_message
 from eve_mcp.tools._common import character_scope, tool
 
 
@@ -35,7 +36,7 @@ def register(mcp, svc: Services) -> None:
         notes: list[str] = []
         static = svc.static
         if (category or group) and static is None:
-            notes.append("_category/group filters need static data: run `python -m eve_mcp sde update`._")
+            notes.append(f"_category/group filters need game data. {unavailable_message(svc.sde_state)}_")
         elif category or group:
             allowed = static.type_ids_in(category=category, group=group)
             rows = [r for r in rows if r.type.id in allowed]

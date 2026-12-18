@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
+from pathlib import Path
 from typing import Callable
 
 from eve_mcp.auth.provider import CharacterProvider
@@ -41,3 +42,7 @@ class Services:
     settings: AppSettings = field(default_factory=AppSettings)
     now: Callable[[], datetime] = _utcnow
     sde_notice: str | None = None
+    data_dir: Path | None = None
+    token_storage: str | None = None
+    login: object | None = None  # LoginManager (local transports only)
+    sde_state: object | None = None  # static.autoinstall.SdeState

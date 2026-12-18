@@ -1,0 +1,149 @@
+# Release from the Actions tab: Release -> Run workflow -> pick the version bump.
+# build: bump the version, test, build. pypi (waits for approval in the `pypi` environment): commit the
+# version to main, push tag vX.Y.Z, publish to PyPI. Then the .mcpb bundle on the GitHub release and the
+# MCP Registry entry. Nothing is pushed or published unless the pypi job is approved.
+name: Release
+
+on:
+  workflow_dispatch:
+    inputs:
+      bump:
+        description: "Version bump (none = release the current version as is)"
+        type: choice
+        default: patch
+        options:
+          - none
+          - patch
+          - minor
+          - major
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.bump.outputs.version }}
+    steps:
+      - name: Releases are made from main
+        if: github.ref != 'refs/heads/main'
+        run: |
+          echo "Run this workflow on main (it was run on $GITHUB_REF)."
+          exit 1
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Bump the version
+        id: bump
+        env:
+          BUMP: ${{ inputs.bump }}
+        run: |
+          VERSION=$(python scripts/bump_version.py "$BUMP")
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "Releasing v$VERSION"
+      - name: Version must not be released already
+        env:
+          VERSION: ${{ steps.bump.outputs.version }}
+        run: |
+          if git ls-remote --exit-code --tags origin "refs/tags/v$VERSION" >/dev/null; then
+            echo "Tag v$VERSION already exists: pick a bump that makes a new version."
+            exit 1
+          fi
+      - run: python -m pip install -e ".[dev]" build
+      - name: Shared EVE app client ID must be set
+        run: |
+          python -c "from eve_mcp import config; import sys; sys.exit('DEFAULT_CLIENT_ID is still the placeholder; set the shared app client ID in src/eve_mcp/config.py' if config.DEFAULT_CLIENT_ID == config.PLACEHOLDER_CLIENT_ID else 0)"
+      - run: python -m pytest -q
+      - run: python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dist
+          path: dist/
+
+  pypi:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      contents: write
+      id-token: write
+    env:
+      VERSION: ${{ needs.build.outputs.version }}
+      BUMP: ${{ inputs.bump }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Commit the version and tag it
+        run: |
+          test "$(python scripts/bump_version.py "$BUMP")" = "$VERSION"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if ! git diff --quiet; then
+            git commit -am "release: v$VERSION"
+          fi
+          git tag "v$VERSION"
+          # Fails (and nothing is published) if main moved since the run started: run the workflow again.
+          git push origin "HEAD:refs/heads/main"
+          git push origin "v$VERSION"
+      - uses: actions/download-artifact@v4
+        with:
+          name: dist
+          path: dist/
+      - uses: pypa/gh-action-pypi-publish@release/v1
+
+  bundle:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      TAG: v${{ needs.build.outputs.version }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ env.TAG }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "lts/*"
+      - run: npm install -g @anthropic-ai/mcpb
+      - run: mcpb pack mcpb "eve-online-mcp-${TAG}.mcpb"
+      - name: Attach bundle to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" "eve-online-mcp-${TAG}.mcpb" --clobber
+
+  registry:
+    needs: [build, pypi]
+    runs-on: ubuntu-latest
+    permissions:
+      id-token: write
+      contents: read
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.1
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: v${{ needs.build.outputs.version }}
+      - uses: sigstore/cosign-installer@v3
+      - name: Install mcp-publisher (pinned, signature verified)
+        run: |
+          archive="mcp-publisher_linux_amd64.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl -sSL -o "$archive" "$base_url/$archive"
+          curl -sSL -o "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" "$archive"
+          tar xzf "$archive" mcp-publisher
+      - run: ./mcp-publisher login github-oidc
+      - run: ./mcp-publisher publish

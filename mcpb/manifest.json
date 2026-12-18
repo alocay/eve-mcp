@@ -1,0 +1,32 @@
+{
+  "manifest_version": "0.4",
+  "name": "eve-online-mcp",
+  "display_name": "EVE Online (ESI)",
+  "version": "0.1.0",
+  "description": "Read-only EVE Online data: your assets, wallet, orders, industry jobs, plus market prices",
+  "long_description": "Lets your agent read your EVE Online character's assets, blueprints, wallet, market orders, industry jobs, contracts and more, plus public market data. Read-only: it never changes anything in the game. Ask your agent to log you into EVE to start. Your login stays on this computer.",
+  "author": {
+    "name": "alocay",
+    "url": "https://github.com/alocay"
+  },
+  "homepage": "https://github.com/alocay/eve-mcp",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/alocay/eve-mcp"
+  },
+  "server": {
+    "type": "uv",
+    "entry_point": "src/server.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "src/server.py"]
+    }
+  },
+  "keywords": ["eve-online", "esi", "trading", "industry"],
+  "compatibility": {
+    "platforms": ["darwin", "linux", "win32"],
+    "runtimes": {
+      "python": ">=3.11"
+    }
+  }
+}

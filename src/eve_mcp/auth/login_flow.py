@@ -5,6 +5,8 @@ from __future__ import annotations
 import asyncio
 import html
 import secrets
+import socket
+import sys
 import threading
 import webbrowser
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -12,7 +14,7 @@ from typing import Callable
 from urllib.parse import parse_qs, urlparse
 
 from eve_mcp.auth.sso import CharacterIdentity, SsoError, authorize_url, make_pkce
-from eve_mcp.config import CALLBACK_URL, SCOPES, CharacterEntry, Config, save_characters
+from eve_mcp.config import CALLBACK_URL, SCOPES, CharacterEntry, Config, load_config, save_characters
 
 DEFAULT_TIMEOUT = 120
 POLL_SECONDS = 0.2
@@ -28,6 +30,18 @@ def _timeout_message(timeout: float) -> str:
         f"  - The app's callback URL is not exactly {CALLBACK_URL}\n"
         "  - The login page was closed or not finished."
     )
+
+
+class _ExclusiveServer(HTTPServer):
+    """Refuse to share the port. HTTPServer sets SO_REUSEADDR, which on Windows lets a second
+    listener bind a port that is already in use, so two logins would silently race for the callback."""
+
+    allow_reuse_address = False
+
+    def server_bind(self):
+        if sys.platform == "win32":
+            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+        super().server_bind()
 
 
 class _CallbackResult:
@@ -88,7 +102,7 @@ async def run_login(
     result = _CallbackResult()
     result.done = threading.Event()
     try:
-        server = HTTPServer(("127.0.0.1", port), _make_handler(result))
+        server = _ExclusiveServer(("127.0.0.1", port), _make_handler(result))
     except OSError as exc:
         raise SsoError(f"Could not listen on 127.0.0.1:{port} ({exc.strerror}). Is another login running?") from None
     thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -118,7 +132,9 @@ async def run_login(
             tokens = await sso.exchange_code(result.code, verifier)
             ident = await sso.verify(tokens.access_token)
             store.set_refresh(ident.character_id, tokens.refresh_token)
-            chars = [c for c in cfg.characters if c.id != ident.character_id]
+            # Merge with the file as it is now: another client's eve-mcp may have logged in meanwhile.
+            current = load_config(cfg.path).characters if cfg.path.exists() else cfg.characters
+            chars = [c for c in current if c.id != ident.character_id]
             chars.append(CharacterEntry(ident.character_id, ident.name))
             save_characters(cfg, chars, default=None if cfg.default_character else ident.name)
             result.page = f"Logged in as {ident.name}. You can close this tab."

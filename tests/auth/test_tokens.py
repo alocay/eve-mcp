@@ -44,3 +44,28 @@ def test_tokenset_repr_hides_secrets():
     ts = TokenSet("ACCESS123", "REFRESH456", 99.0)
     assert "ACCESS123" not in repr(ts) and "REFRESH456" not in repr(ts)
     assert "ACCESS123" not in str(ts)
+
+
+def test_file_store_write_is_atomic(tmp_path, monkeypatch):
+    import os
+    import sys
+
+    from eve_mcp.auth import tokens
+
+    calls = []
+    real_replace = os.replace
+
+    def spy(src, dst):
+        calls.append((str(src), str(dst)))
+        return real_replace(src, dst)
+
+    monkeypatch.setattr(tokens.os, "replace", spy)
+    path = tmp_path / "tokens.json"
+    store = tokens.FileTokenStore(path)
+    store.set_refresh(7, "r1")
+    store.set_refresh(7, "r2")
+    assert len(calls) == 2
+    assert all(dst == str(path) and src != dst and src.startswith(str(tmp_path)) for src, dst in calls)
+    assert store.get_refresh(7) == "r2"
+    if sys.platform != "win32":
+        assert (path.stat().st_mode & 0o777) == 0o600

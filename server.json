@@ -1,0 +1,21 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.alocay/eve-online-mcp",
+  "title": "EVE Online (ESI)",
+  "description": "Read-only EVE Online data: your assets, wallet, orders, industry jobs, plus market prices",
+  "version": "0.1.0",
+  "repository": {
+    "url": "https://github.com/alocay/eve-mcp",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "identifier": "eve-online-mcp",
+      "version": "0.1.0",
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

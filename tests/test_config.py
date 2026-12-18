@@ -76,18 +76,39 @@ def test_config_path_env(monkeypatch, tmp_path):
     assert load_config().client_id == "abc123"
 
 
-def test_require_ready_names_missing_fields(tmp_path):
-    p = write(tmp_path, 'client_id = "abc"\n')
-    cfg = load_config(p)
-    with pytest.raises(ConfigError) as e:
-        cfg.require_ready()
-    assert "user_agent_contact" in str(e.value)
-    assert str(p) in str(e.value)
+def test_defaults_without_config_file(tmp_path):
+    from eve_mcp.config import DEFAULT_CLIENT_ID
+
+    cfg = load_config(tmp_path / "none.toml")
+    assert cfg.effective_client_id() == DEFAULT_CLIENT_ID
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (+https://github.com/alocay/eve-mcp)"
 
 
-def test_user_agent_format(tmp_path):
+def test_user_agent_with_character_and_contact(tmp_path):
     cfg = load_config(write(tmp_path, FULL))
-    assert cfg.user_agent() == "eve-mcp/0.1 (me@x.com; +character:Dexter Roark)"
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (me@x.com; character:Dexter Roark)"
+    cfg.user_agent_contact = None
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (+https://github.com/alocay/eve-mcp; character:Dexter Roark)"
+
+
+def test_client_id_override_order(tmp_path, monkeypatch):
+    from eve_mcp.config import DEFAULT_CLIENT_ID
+
+    p = write(tmp_path, 'client_id = "from-file"\n')
+    assert load_config(p).effective_client_id() == "from-file"
+    monkeypatch.setenv("EVE_MCP_CLIENT_ID", "from-env")
+    assert load_config(p).effective_client_id() == "from-env"
+    monkeypatch.delenv("EVE_MCP_CLIENT_ID")
+    assert load_config(tmp_path / "none.toml").effective_client_id() == DEFAULT_CLIENT_ID
+
+
+def test_placeholder_detection(tmp_path):
+    from eve_mcp import config
+
+    assert load_config(tmp_path / "none.toml").client_id_is_placeholder() == (
+        config.DEFAULT_CLIENT_ID == config.PLACEHOLDER_CLIENT_ID
+    )
+    assert not load_config(write(tmp_path, 'client_id = "real"\n')).client_id_is_placeholder()
 
 
 def test_save_characters_preserves_other_keys(tmp_path):

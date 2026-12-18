@@ -1,32 +1,69 @@
-# eve-mcp
+# eve-online-mcp
 
-A small, local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets any MCP-capable
-AI agent or app see your EVE Online character's industry, trading and logistics data, plus public
-market data — through CCP's official ESI API.
+<!-- mcp-name: io.github.alocay/eve-online-mcp -->
 
-- Runs on your PC over stdio; your MCP client starts it.
-- Read-only: it only ever *reads* from ESI. Nothing it does can change anything in game.
+A local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets your AI agent see your
+EVE Online character's assets, blueprints, wallet, market orders, industry jobs and more, plus public
+market data, through CCP's official ESI API.
+
+- **Read-only.** It only ever *reads* from ESI. Nothing it does can change anything in the game.
+- **Your login stays on your computer**, in your system's credential store. It is never sent anywhere
+  except to CCP.
 - Every ID in its output comes with a name (`Tritanium (34)`), so your agent never has to look things up.
-- Tokens live in Windows Credential Manager and are never printed or logged.
+- Works with any MCP client that runs local servers: Claude Desktop, Claude Code, Cursor, VS Code and others.
 
-## 1. Install
+Unofficial community tool: not affiliated with or endorsed by CCP Games. EVE Online and ESI are CCP's.
 
-Requires Python 3.11+.
+## Quick start
 
-```powershell
-cd B:\Code\eve-mcp
-py -3 -m venv .venv
-.venv\Scripts\python -m pip install -e .
+1. **Install uv** (once). It runs eve-online-mcp and keeps it up to date.
+   - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
+   - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
+
+   Then open a new terminal.
+2. **Add eve-online-mcp to your MCP clients:**
+   ```
+   uvx eve-online-mcp install
+   ```
+   It finds Claude Desktop, Claude Code, Cursor and VS Code, shows what it will change, and asks
+   before changing anything. Restart your client afterwards.
+3. **Ask your agent: "log me into EVE".** Your browser opens EVE's login page; pick your character
+   and approve. Then ask away: *"What are my open sell orders, and how do they compare to Jita?"*
+
+The first start downloads CCP's static game data in the background (about a minute). Tools that need
+it say so until it's ready.
+
+## Other ways to install
+
+**Claude Desktop bundle.** Download `eve-online-mcp-<version>.mcpb` from the
+[latest release](https://github.com/alocay/eve-mcp/releases/latest) and open it. The bundle runs the
+version it was built for; install a newer bundle to update.
+
+**Command-line agents:**
+```
+claude mcp add --scope user --transport stdio eve-online -- uvx eve-online-mcp@latest serve
+code --add-mcp "{\"name\":\"eve-online\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"eve-online-mcp@latest\",\"serve\"]}"
 ```
 
-## 2. Register an EVE application
+**Any other client** (e.g. Windsurf): add a local (stdio) server with command `uvx` and arguments
+`eve-online-mcp@latest serve`. In most JSON configs that looks like:
+```json
+{
+  "mcpServers": {
+    "eve-online": { "command": "uvx", "args": ["eve-online-mcp@latest", "serve"] }
+  }
+}
+```
+If the client can't find `uvx`, use its full path (`where uvx` on Windows, `which uvx` elsewhere).
 
-1. Go to <https://developers.eveonline.com/applications> and log in.
-2. **Create New Application**.
-   - Name/description: anything (e.g. "My EVE MCP").
-   - Connection type: **Authentication & API Access**.
-   - **Callback URL:** `http://localhost:8765/callback`
-   - **Permissions (scopes)** — tick exactly these (all read-only):
+## Updates
+
+Installs run `eve-online-mcp@latest`, so your client picks up new versions when it starts. To stay on one
+version instead: `uvx eve-online-mcp install --version 0.2.0`. To remove eve-online-mcp: `uvx eve-online-mcp install --uninstall`.
+
+## Privacy and what it can see
+
+When you log in, EVE asks you to approve these read-only permissions:
 
 | Scope | Used for |
 |---|---|
@@ -35,7 +72,7 @@ py -3 -m venv .venv
 | `esi-markets.read_character_orders.v1` | `get_my_orders` |
 | `esi-industry.read_character_jobs.v1` | `get_industry_jobs` |
 | `esi-characters.read_blueprints.v1` | `get_blueprints`, BPC runs in assets |
-| `esi-markets.structure_markets.v1` | player-structure markets (e.g. Amamake) |
+| `esi-markets.structure_markets.v1` | player-structure markets |
 | `esi-universe.read_structures.v1` | names of citadels in assets/orders |
 | `esi-fittings.read_fittings.v1` | `get_fittings`, `price_fitting` |
 | `esi-skills.read_skills.v1` | trade fee calculation |
@@ -48,161 +85,133 @@ py -3 -m venv .venv
 | `esi-location.read_location.v1` | `get_location` |
 | `esi-search.search_structures.v1` | "did you mean" suggestions for misspelled names |
 
-3. Save, then copy the **Client ID**. (There is a secret key too; this app does **not** need it —
-   it uses PKCE.)
+- Your login (an EVE refresh token) is stored in your system's credential store (Windows Credential
+  Manager, macOS Keychain, or the Secret Service on Linux). If none is available, it goes in a file only
+  your user can read. It is never printed or logged.
+- The server talks only to CCP: `login.eveonline.com`, `esi.evetech.net` and `sde.evetech.net`.
+- Ask your agent to **log you out**, or run `uvx eve-online-mcp logout`, to delete the stored login. You can
+  also revoke access any time at <https://community.eveonline.com/support/third-party-applications/>.
 
-## 3. Configure
+Your data folder (settings, game data, fallback token file):
+- Windows: `%USERPROFILE%\.eve-mcp` (older versions used `%APPDATA%\eve-mcp`; it moves automatically)
+- macOS: `~/Library/Application Support/eve-mcp`
+- Linux: `$XDG_DATA_HOME/eve-mcp` (usually `~/.local/share/eve-mcp`)
 
-Create `%APPDATA%\eve-mcp\config.toml`:
+## Settings (optional)
+
+Nothing needs configuring. To add extras, create `config.toml` in your data folder:
 
 ```toml
-client_id = "your-client-id-here"
-user_agent_contact = "you@example.com"   # sent to CCP in the User-Agent, as ESI asks
-default_character = "Dexter Roark"
+default_character = "Your Main"            # used when you don't name a character
+user_agent_contact = "you@example.com"     # optional: lets CCP contact you instead of the project
 
-# Optional: short names for player structures you trade in.
-# broker_fee is the structure owner's broker fee (ESI does not expose it), used by get_trade_fees.
+# Short names for player structures you trade in. broker_fee is the owner's broker fee
+# (ESI does not expose it), used by get_trade_fees.
 [structures]
-"Amamake market" = { id = 1035466617946, broker_fee = 0.01 }
+"My market" = { id = 1035466617946, broker_fee = 0.01 }
 ```
 
-Environment overrides: `EVE_MCP_CLIENT_ID`, `EVE_MCP_CONTACT`, `EVE_MCP_HOME` (folder),
-`EVE_MCP_CONFIG` (file).
-
-## 4. Log in (once per character)
-
-```powershell
-.venv\Scripts\python -m eve_mcp login
-```
-
-Your browser opens EVE's login page; pick the character and approve. The refresh token is stored in
-Windows Credential Manager (entry `eve-mcp`). Run `login` again to add another character or to
-re-grant scopes. Other commands:
-
-```powershell
-.venv\Scripts\python -m eve_mcp whoami      # characters, granted scopes (never tokens)
-.venv\Scripts\python -m eve_mcp logout      # delete stored login(s)
-```
-
-## 5. Install static game data (SDE)
-
-ESI no longer serves static universe data (stations, systems, security, blueprints...), so the
-server keeps a local copy of the parts it needs from CCP's official Static Data Export:
-
-```powershell
-.venv\Scripts\python -m eve_mcp sde update    # downloads ~220 MB once, keeps a ~15 MB database
-.venv\Scripts\python -m eve_mcp sde status    # installed vs latest build
-```
-
-It is stored in `%APPDATA%\eve-mcp\sde\static.db`. Re-run `sde update` after game patches; tool
-output tells you when a newer build is out (the server checks CCP's build number at startup and never
-downloads on its own). Without it, the server still works but cannot map stations to regions, show
-system security, blueprint materials, reprocessing, PI schematic names or asset categories.
-
-## 6. Connect your MCP client
-
-Any client that supports local (stdio) MCP servers can use it. It needs two things:
-
-- **Command:** the venv's Python, e.g. `C:\path\to\eve-mcp\.venv\Scripts\python.exe`
-- **Arguments:** `-m eve_mcp serve`
-
-Most clients take a JSON entry like this (Claude Desktop's `claude_desktop_config.json`, Cursor's
-`mcp.json` and others use this shape):
-
-```json
-{
-  "mcpServers": {
-    "eve": {
-      "command": "C:\\path\\to\\eve-mcp\\.venv\\Scripts\\python.exe",
-      "args": ["-m", "eve_mcp", "serve"]
-    }
-  }
-}
-```
-
-Command-line agents usually have an add command, e.g. Claude Code:
-
-```powershell
-claude mcp add eve -- C:\path\to\eve-mcp\.venv\Scripts\python.exe -m eve_mcp serve
-```
-
-Restart or reload your client, then try: *"What are my open sell orders and how do they compare to
-Jita prices?"*
+Characters are added by logging in. Environment overrides: `EVE_MCP_CLIENT_ID`, `EVE_MCP_CONTACT`,
+`EVE_MCP_HOME` (data folder), `EVE_MCP_CONFIG` (config file).
 
 ## Tools
 
-Authenticated tools take an optional `character` (defaults to `default_character`). Names or IDs
-are accepted everywhere; `Jita 4-4`, `Amarr 8`, `Dodixie`, `Rens`, `Hek` and your configured
-structure aliases work as station names.
+Character tools take an optional `character` (defaults to your default character). Names or IDs are
+accepted everywhere; `Jita 4-4`, `Amarr 8`, `Dodixie`, `Rens`, `Hek` and your structure nicknames
+work as station names.
 
-**Character — trading**
+**Account**
+- `login()`, `check_login()` (waits for the browser login to finish), `logout(character?)`, `list_characters()`, `server_status()`
+
+**Character: trading**
 - `get_wallet_balance`, `get_wallet_journal(days=30)`, `get_transactions(days=30)`
-- `get_my_orders(include_history=false)` — open orders; optionally filled/expired/cancelled history
-- `get_trade_fees(station)` — your sales tax and broker fee (skills + standings; structures from config)
+- `get_my_orders(include_history=false)`: open orders; optionally filled/expired/cancelled history
+- `get_trade_fees(station)`: your sales tax and broker fee (skills + standings; structures from settings)
 - `get_contracts(status="outstanding", type?)`
 
-**Character — industry & assets**
-- `get_assets(filter_name?, location?, category?, group?)` — grouped by location, containers resolved, BPC runs, m³
-- `get_blueprints(filter_name?)` — BPO/BPC, runs, ME/TE, location
+**Character: industry & assets**
+- `get_assets(filter_name?, location?, category?, group?)`: grouped by location, containers resolved, BPC runs, m³
+- `get_blueprints(filter_name?)`: BPO/BPC, runs, ME/TE, location; identical blueprints grouped with a count
 - `get_industry_jobs(include_completed=false)`
 - `get_mining_ledger(days=30)`, `get_planets()` (PI colonies, extractor expiry)
 
-**Character — other**
+**Character: other**
 - `get_fittings(filter_name?)`, `price_fitting(fitting, station=Jita 4-4)`
 - `get_loyalty_points()`, `get_skill_queue()`, `get_location()`
 
 **Public market & industry**
-- `get_market_orders(type, region="The Forge", station="Jita IV - Moon 4 - Caldari Navy Assembly Plant", side="all", limit=20)` — `station="all"` for the whole region; PLEX automatically uses the global PLEX market
-- `get_market_depth(type, quantity, side="sell")` — cost to buy / proceeds to sell a quantity now
+- `get_market_orders(type, region="The Forge", station="Jita IV - Moon 4 - Caldari Navy Assembly Plant", side="all", limit=20)`: `station="all"` for the whole region; PLEX automatically uses the global PLEX market
+- `get_market_depth(type, quantity, side="sell")`: cost to buy / proceeds to sell a quantity now
 - `get_market_history(type, region="The Forge", days=30)`
-- `get_structure_market(structure, type?)` — player-structure markets you can access
-- `get_adjusted_prices(types)`, `get_cost_indices(systems)` — job fee inputs
-- `get_lp_offers(corporation, filter_name?, limit=20)` — LP store ranked by ISK/LP: estimated from CCP average
-  prices, then the top offers priced exactly at Jita (shown ISK/LP is exact)
-- `get_route(origin, destination, preference="shortest|safer|less_secure")` — jumps, security, recent kills
+- `get_structure_market(structure, type?)`: player-structure markets you can access
+- `get_adjusted_prices(types)`, `get_cost_indices(systems)`: job fee inputs
+- `get_lp_offers(corporation, filter_name?, limit=20)`: LP store ranked by ISK/LP, estimated from CCP
+  average prices, then the top offers priced exactly at Jita (shown ISK/LP is exact)
+- `get_route(origin, destination, preference="shortest|safer|less_secure")`: jumps, security, recent kills
 
-**Static data (needs `sde update`)**
-- `get_blueprint_materials(blueprint, runs=1, me?, te?, material_bonus=0)` — exact materials (ME and
+**Game data**
+- `get_blueprint_materials(blueprint, runs=1, me?, te?, material_bonus=0)`: exact materials (ME and
   structure bonus applied), job time, skills; uses your best owned ME/TE by default
 - `get_reprocessing(type, quantity=1, yield_pct?)`
 
 **Helpers**
-- `list_characters`, `resolve_ids(names)`, `resolve_names(ids)`
+- `resolve_ids(names)`, `resolve_names(ids)`
 
 ## Troubleshooting
 
-- **Server not showing up in your client:** check the client's MCP log (most clients capture each
-  server's stderr). The server logs to stderr only; tokens are redacted. To test it by hand, run
-  `python -m eve_mcp serve`: it should wait silently for MCP messages on stdin.
-- **"Missing client_id, user_agent_contact"**: fill in `config.toml` (step 3).
-- **"Login expired or missing for <name>"**: run `python -m eve_mcp login` again (happens if you
-  changed your password, revoked the app, or haven't used it in a long time).
-- **"<name>'s login lacks scope …"**: you logged in before that scope was added to the app; tick it
-  at developers.eveonline.com and run `login` again.
+Ask your agent for **"eve server status"** first: it shows the version, data folder, logged-in
+characters, where logins are stored, game data state, and the last login result.
+
+- **eve doesn't show up in your client:** restart the client after installing. Check the client's MCP
+  log (most clients capture each server's stderr; the server logs there only). If it says `uvx` was not
+  found, run `uvx eve-online-mcp install` again (it writes uvx's full path), or put the full path in the config.
+- **"Not logged in yet"**: ask your agent to log you in.
+- **"Login expired or missing for <name>"**: log in again (happens if you changed your password,
+  revoked the app, or haven't used it in a long time).
+- **"Port 8765 is in use"**: another login is still waiting (in another app or terminal), or another
+  program uses port 8765 (AnkiConnect uses it by default). Finish or close it and try again.
+- **The login page shows an error, or nothing happens after approving:** ask again; the link works for
+  5 minutes. `server_status` shows the last login error.
+- **"Game data is downloading"**: wait a minute. **"Game data download failed"**: it retries on the next
+  start, or run `uvx eve-online-mcp sde update` in a terminal.
+- **"Game data outdated"**: run `uvx eve-online-mcp sde update`. If the server is running, the new data is
+  applied the next time it starts.
 - **"Structure <id> (no access)" / "No market access"**: your character has no docking/market access
-  to that citadel, or the structure scopes were not granted.
-- **Keyring unavailable warning**: tokens are stored in `%APPDATA%\eve-mcp\tokens.json`
-  instead, readable only by your Windows user.
+  to that citadel.
+- **The installer refused a config file ("not plain JSON")**: that file has comments; add the printed
+  entry by hand.
 - **Slow answers / pauses**: the server backs off when ESI's error or rate limits get low (HTTP
-  420/429). That's deliberate, to keep your IP from being blocked.
-- **"Static data not installed" / "SDE outdated"**: run `python -m eve_mcp sde update`. If the server is
-  running, the new data is staged and applied the next time the server starts.
-- **Station shown in the wrong region / no orders**: install static data (step 5).
+  420/429), to keep your IP from being blocked.
 - **Fee numbers look off**: formulas are in `src/eve_mcp/core/fees.py` (one place); CCP occasionally
   changes them.
-- **Login sits waiting / EVE shows "The requested '…' scope is not valid"**: that scope isn't enabled
-  on your app. Tick it at developers.eveonline.com, save, wait a few minutes, retry. Press Ctrl+C to
-  stop waiting (login gives up by itself after 2 minutes; `--timeout <seconds>` to change).
-- **Port 8765 in use during login**: close whatever uses it (or a stuck previous login) and retry.
 
 ## Development
 
-```powershell
-.venv\Scripts\python -m pip install -e ".[dev]"
-.venv\Scripts\python -m pytest
+```
+git clone https://github.com/alocay/eve-mcp
+cd eve-mcp
+python -m venv .venv
+.venv/Scripts/python -m pip install -e ".[dev]"     # macOS/Linux: .venv/bin/python
+.venv/Scripts/python -m pytest
 ```
 
+Run your checkout from a client by pointing it at the venv's Python with arguments `-m eve_mcp serve`.
+
+**Using your own EVE application** (instead of the shared one): register an app at
+<https://developers.eveonline.com/applications> with connection type *Authentication & API Access*,
+callback `http://localhost:8765/callback` and the scopes in the table above, then set its Client ID as
+`client_id` in `config.toml` or `EVE_MCP_CLIENT_ID`. No secret key is needed: login uses PKCE.
+
+Terminal commands: `eve-online-mcp login`, `eve-online-mcp whoami`, `eve-online-mcp logout`, `eve-online-mcp sde update|status`,
+`eve-online-mcp install`, `eve-online-mcp --version`.
+
 Live smoke test against real ESI (public tools only, no login needed): `python scripts/smoke.py --public`.
+
+**Releasing:** on GitHub, Actions → Release → Run workflow (on `main`), and pick the version bump
+(`none` releases the current version). It sets the version everywhere (`scripts/bump_version.py`), runs
+the tests and builds, then waits for approval in the `pypi` environment. Once approved it commits the
+version to `main`, tags `vX.Y.Z`, publishes to PyPI, attaches the `.mcpb` bundle to the GitHub release,
+and updates the MCP Registry entry.
 
 ### Hosted mode (not built)
 

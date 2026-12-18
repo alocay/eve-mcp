@@ -71,7 +71,7 @@ async def test_check_stale_notice(tmp_path):
     respx.get(INDEX_URL).mock(return_value=httpx.Response(200, json=index(3999999)))
     async with httpx.AsyncClient() as http:
         notice = await check_stale(http, repo)
-    assert notice == "SDE outdated (build 3857798, latest 3999999): run `python -m eve_mcp sde update`"
+    assert notice == "Game data outdated (build 3857798, latest 3999999): run `eve-online-mcp sde update` in a terminal"
     respx.get(INDEX_URL).mock(return_value=httpx.Response(200, json=index(3857798)))
     async with httpx.AsyncClient() as http:
         assert await check_stale(http, repo) is None
@@ -88,3 +88,35 @@ async def test_check_stale_swallows_errors():
 
     async with httpx.AsyncClient() as http:
         assert await check_stale(http, Repo()) is None
+
+
+@respx.mock
+async def test_import_does_not_block_the_event_loop(tmp_path):
+    """While serving, the import runs next to MCP requests; it must not freeze the server."""
+    import asyncio
+    import time
+
+    mock_sde()
+
+    class SlowWriter(SqliteWriter):
+        def insert_many(self, table, rows):
+            time.sleep(0.05)
+            return super().insert_many(table, rows)
+
+    ticks = 0
+    done = False
+
+    async def ticker():
+        nonlocal ticks
+        while not done:
+            ticks += 1
+            await asyncio.sleep(0.01)
+
+    async with httpx.AsyncClient() as http:
+        t = asyncio.create_task(ticker())
+        writer = SlowWriter(tmp_path / "static.db")
+        await update(http, writer, progress=lambda s: None, workdir=tmp_path / "dl")
+        done = True
+        await t
+    started = ticks
+    assert started > 20, f"event loop ran only {started} times during import"

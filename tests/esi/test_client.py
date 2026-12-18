@@ -33,7 +33,7 @@ async def client(clock):
         return f"tok-{cid}"
 
     c = EsiClient(
-        user_agent="eve-mcp/0.1 (me@x.com)",
+        user_agent="eve-online-mcp/0.1 (me@x.com)",
         compatibility_date="2026-12-01",
         token_source=token_source,
         wall_clock=clock,
@@ -48,7 +48,7 @@ async def test_sends_user_agent_and_compat_date(client):
     route = respx.get(f"{BASE}/status/").mock(return_value=httpx.Response(200, json={"players": 1}))
     assert await client.get("/status/") == {"players": 1}
     req = route.calls.last.request
-    assert req.headers["User-Agent"] == "eve-mcp/0.1 (me@x.com)"
+    assert req.headers["User-Agent"] == "eve-online-mcp/0.1 (me@x.com)"
     assert req.headers["X-Compatibility-Date"] == "2026-12-01"
     assert "Authorization" not in req.headers
 
