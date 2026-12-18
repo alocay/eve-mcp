@@ -15,7 +15,7 @@ CALLBACK_URL = "http://localhost:8765/callback"
 # The shared EVE application owned by the project. PKCE public client: the ID is public by design and there is
 # no client secret. Replace the placeholder with the registered app's client ID before release.
 PLACEHOLDER_CLIENT_ID = "REPLACE_WITH_SHARED_APP_CLIENT_ID"
-DEFAULT_CLIENT_ID = PLACEHOLDER_CLIENT_ID
+DEFAULT_CLIENT_ID = "6ef5cb9b373a411598fcb27cb50e3989"
 # ESI asks for a way to reach the application's developer.
 DEFAULT_CONTACT = "https://github.com/alocay/eve-mcp"
 DEFAULT_COMPATIBILITY_DATE = "2026-12-01"
