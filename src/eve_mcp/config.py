@@ -1,4 +1,4 @@
-"""Configuration: %APPDATA%\\eve-mcp\\config.toml plus environment overrides."""
+"""Configuration: config.toml in the data folder (see eve_mcp.paths) plus environment overrides."""
 
 from __future__ import annotations
 

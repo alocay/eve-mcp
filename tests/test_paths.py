@@ -6,8 +6,9 @@ HOME = Path("/h/u")
 
 
 def test_data_dir_per_platform():
-    assert data_dir("win32", {"APPDATA": r"C:\Users\u\AppData\Roaming"}, HOME) == Path(r"C:\Users\u\AppData\Roaming") / "eve-mcp"
-    assert data_dir("win32", {}, HOME) == HOME / "AppData" / "Roaming" / "eve-mcp"
+    # Not under AppData: Microsoft Store (MSIX) apps such as Claude Desktop redirect new AppData folders
+    # into their private storage, which would hide logins from every other client.
+    assert data_dir("win32", {"APPDATA": r"C:\Users\u\AppData\Roaming"}, HOME) == HOME / ".eve-mcp"
     assert data_dir("darwin", {}, HOME) == HOME / "Library" / "Application Support" / "eve-mcp"
     assert data_dir("linux", {}, HOME) == HOME / ".local" / "share" / "eve-mcp"
     assert data_dir("linux", {"XDG_DATA_HOME": "/x/data"}, HOME) == Path("/x/data") / "eve-mcp"
@@ -19,7 +20,7 @@ def test_eve_mcp_home_overrides_everything():
 
 
 def test_legacy_dirs():
-    assert legacy_dirs("win32", {}, HOME) == []
+    assert legacy_dirs("win32", {"APPDATA": r"C:\R"}, HOME) == [Path(r"C:\R") / "eve-mcp"]
     assert legacy_dirs("darwin", {}, HOME) == [HOME / ".config" / "eve-mcp"]
     assert legacy_dirs("linux", {}, HOME) == [HOME / ".config" / "eve-mcp"]
 

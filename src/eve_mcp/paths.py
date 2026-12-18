@@ -17,16 +17,19 @@ STATE_ENTRIES = ("config.toml", "tokens.json", "sde")
 
 
 def data_dir(platform: str | None = None, env: Mapping[str, str] | None = None, home: Path | None = None) -> Path:
-    """EVE_MCP_HOME, else Windows %APPDATA%\\eve-mcp, macOS ~/Library/Application Support/eve-mcp,
-    Linux $XDG_DATA_HOME/eve-mcp (default ~/.local/share/eve-mcp)."""
+    """EVE_MCP_HOME, else Windows %USERPROFILE%\\.eve-mcp, macOS ~/Library/Application Support/eve-mcp,
+    Linux $XDG_DATA_HOME/eve-mcp (default ~/.local/share/eve-mcp).
+
+    Not under AppData on Windows: Microsoft Store (MSIX) apps such as Claude Desktop redirect folders
+    they create under AppData into private storage, so a login made there would be invisible to every
+    other MCP client and the terminal."""
     platform = platform or sys.platform
     env = os.environ if env is None else env
     home = home or Path.home()
     if env.get("EVE_MCP_HOME"):
         return Path(env["EVE_MCP_HOME"])
     if platform == "win32":
-        base = env.get("APPDATA")
-        return (Path(base) if base else home / "AppData" / "Roaming") / APP
+        return home / f".{APP}"
     if platform == "darwin":
         return home / "Library" / "Application Support" / APP
     base = env.get("XDG_DATA_HOME")
@@ -34,11 +37,13 @@ def data_dir(platform: str | None = None, env: Mapping[str, str] | None = None, 
 
 
 def legacy_dirs(platform: str | None = None, env: Mapping[str, str] | None = None, home: Path | None = None) -> list[Path]:
-    """Older locations to migrate from (versions up to 0.1 used ~/.config/eve-mcp outside Windows)."""
+    """Older locations to migrate from: %APPDATA%\\eve-mcp on Windows, ~/.config/eve-mcp elsewhere."""
     platform = platform or sys.platform
+    env = os.environ if env is None else env
     home = home or Path.home()
     if platform == "win32":
-        return []
+        base = env.get("APPDATA")
+        return [(Path(base) if base else home / "AppData" / "Roaming") / APP]
     return [home / ".config" / APP]
 
 

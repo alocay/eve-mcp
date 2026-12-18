@@ -68,3 +68,10 @@ async def test_http_transport_not_implemented():
 
     with pytest.raises(NotImplementedError):
         run_http(None)
+
+
+async def test_server_and_login_tool_name_eve_online(app):
+    """Agents must connect "log me into EVE" with this server, not ask which "Eve" is meant."""
+    assert "EVE Online" in (app.instructions or "")
+    login = next(t for t in await app.list_tools() if t.name == "login")
+    assert "EVE Online" in login.description

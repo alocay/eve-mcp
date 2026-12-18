@@ -26,7 +26,7 @@ class Env:
     def __call__(self, *argv):
         return run_install(
             list(argv), platform="linux", env={}, home=self.home, which=self.which, runner=self.runner,
-            is_tty=self.tty, ask=lambda prompt: self.answer, out=self.out,
+            quiet_runner=self.runner, is_tty=self.tty, ask=lambda prompt: self.answer, out=self.out,
         )
 
     def desktop(self, content=None):
@@ -160,3 +160,15 @@ def test_from_and_version_are_exclusive(tmp_path):
     e = Env(tmp_path)
     e.desktop("{}")
     assert e("--from", "x.whl", "--version", "1.0.0", "--yes") == 2
+
+
+def test_cleanup_before_cli_add_runs_quietly(tmp_path):
+    """`claude mcp remove` before an add prints an error on a fresh install; players must not see it."""
+    e = Env(tmp_path, tools=("uvx", "claude"))
+    quiet = []
+    assert run_install(
+        ["--client", "claude-code", "--yes"], platform="linux", env={}, home=e.home, which=e.which,
+        runner=e.runner, quiet_runner=lambda cmd: quiet.append(cmd) or 1, is_tty=False, ask=lambda p: "", out=e.out,
+    ) == 0
+    assert quiet == [["/u/bin/claude", "mcp", "remove", "eve", "--scope", "user"]]
+    assert [c[1:3] for c in e.ran] == [["mcp", "add"]]

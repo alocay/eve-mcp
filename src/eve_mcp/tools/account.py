@@ -24,7 +24,8 @@ def register(mcp, svc: Services) -> None:
     @mcp.tool(annotations=LOGIN, structured_output=False)
     @tool_errors
     async def login() -> str:
-        """Log an EVE character in: opens EVE's login page in the user's browser and returns immediately.
+        """Log in to EVE Online (the game): opens EVE Online's login page in the user's browser and returns
+        immediately. Use this when the user asks to log in / connect / sign in to EVE.
         Give the user the link in case the browser did not open. After they approve in the browser,
         their character's data is available to the other tools (call list_characters to confirm).
         Call again to add another character."""

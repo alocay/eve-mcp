@@ -83,6 +83,9 @@ def run_install(
     home: Path | None = None,
     which: Callable[[str], str | None] = shutil.which,
     runner: Callable[[list[str]], int] = lambda cmd: subprocess.run(cmd).returncode,
+    quiet_runner: Callable[[list[str]], int] = lambda cmd: subprocess.run(
+        cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL
+    ).returncode,
     is_tty: bool | None = None,
     ask: Callable[[str], str] = input,
     out: TextIO | None = None,
@@ -159,7 +162,7 @@ def run_install(
 
             def run_cli(cmd=resolved, pre=pre, shown=" ".join(cmd)) -> int:
                 if pre:
-                    runner(pre)  # fails harmlessly when there is no existing entry
+                    quiet_runner(pre)  # fails harmlessly (and silently) when there is no existing entry
                 rc = runner(cmd)
                 if rc != 0:
                     say(f"  failed (exit {rc}): {shown}")

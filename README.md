@@ -91,7 +91,7 @@ When you log in, EVE asks you to approve these read-only permissions:
   also revoke access any time at <https://community.eveonline.com/support/third-party-applications/>.
 
 Your data folder (settings, game data, fallback token file):
-- Windows: `%APPDATA%\eve-mcp`
+- Windows: `%USERPROFILE%\.eve-mcp` (older versions used `%APPDATA%\eve-mcp`; it moves automatically)
 - macOS: `~/Library/Application Support/eve-mcp`
 - Linux: `$XDG_DATA_HOME/eve-mcp` (usually `~/.local/share/eve-mcp`)
 
