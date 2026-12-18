@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from eve_mcp import __version__
+
 from mcp.server.mcpserver import MCPServer
 
 from eve_mcp.services import Services
@@ -17,6 +19,14 @@ EVE Online's login page in their browser; then call `check_login`, which waits f
 
 def build_app(services: Services, lifespan=None) -> MCPServer:
     kwargs = {"lifespan": lifespan} if lifespan is not None else {}
-    mcp = MCPServer("eve-mcp", instructions=INSTRUCTIONS, **kwargs)
+    mcp = MCPServer(
+        "eve-mcp",
+        title="EVE Online",
+        description="Read-only EVE Online (the game) data for your characters and the markets, via CCP's ESI",
+        version=__version__,
+        website_url="https://github.com/alocay/eve-mcp",
+        instructions=INSTRUCTIONS,
+        **kwargs,
+    )
     register_tools(mcp, services)
     return mcp

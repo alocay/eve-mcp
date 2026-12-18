@@ -75,3 +75,12 @@ async def test_server_and_login_tool_name_eve_online(app):
     assert "EVE Online" in (app.instructions or "")
     login = next(t for t in await app.list_tools() if t.name == "login")
     assert "EVE Online" in login.description
+
+
+def test_server_identifies_as_eve_online(services):
+    from eve_mcp import __version__
+    from eve_mcp.app import build_app
+
+    app = build_app(services)
+    assert app.title == "EVE Online" and "EVE Online" in (app.description or "")
+    assert app.version == __version__
