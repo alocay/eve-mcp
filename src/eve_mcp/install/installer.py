@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Callable, Mapping, TextIO
 
-from eve_mcp.install.clients import CLIENTS, SERVER_NAME, ClientSpec, config_candidates
+from eve_mcp.install.clients import CLIENTS, LEGACY_NAMES, SERVER_NAME, ClientSpec, config_candidates
 
 UV_HINT = (
     "eve-mcp runs through uv, which was not found. Install it first:\n"
@@ -69,6 +69,12 @@ def _write(path: Path, data: dict) -> None:
     tmp = path.with_name(path.name + ".tmp")
     tmp.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     os.replace(tmp, path)
+
+
+def _ours(entry) -> bool:
+    """Is this server entry eve-mcp (as opposed to some other product someone named "eve")?"""
+    text = json.dumps(entry)
+    return "eve-mcp" in text or "eve_mcp" in text
 
 
 def _label(f: Found) -> str:
@@ -129,7 +135,7 @@ def run_install(
             if f.path is not None:
                 data = _read(f.path)
                 state = " - not plain JSON" if data is None else (
-                    " - eve configured" if SERVER_NAME in data.get(f.spec.servers_key, {}) else "")
+                    " - eve-mcp configured" if SERVER_NAME in (data.get(f.spec.servers_key) or {}) else "")
             say(f"- {_label(f)}{state}")
         return 0
 
@@ -178,20 +184,21 @@ def run_install(
             say(f'    "{SERVER_NAME}": {json.dumps(entry)}')
             continue
         servers = data.get(spec.servers_key) or {}
+        legacy = [k for k in LEGACY_NAMES if k in servers and _ours(servers[k])]
+        drop = set(legacy) | ({SERVER_NAME} if args.uninstall else set())
         if args.uninstall:
-            if SERVER_NAME not in servers:
-                say(f"- {_label(f)}: eve not configured, nothing to do")
+            if not drop & set(servers):
+                say(f"- {_label(f)}: eve-mcp not configured, nothing to do")
                 continue
-            new = dict(data)
-            new[spec.servers_key] = {k: v for k, v in servers.items() if k != SERVER_NAME}
-            verb = "remove eve"
+            verb = "remove eve-mcp"
         else:
-            if servers.get(SERVER_NAME) == entry:
+            if servers.get(SERVER_NAME) == entry and not legacy:
                 say(f"- {_label(f)}: already configured")
                 continue
-            new = dict(data)
-            new[spec.servers_key] = {**servers, SERVER_NAME: entry}
-            verb = "replace the existing eve entry" if SERVER_NAME in servers else "add eve"
+            verb = "update the eve-mcp entry" if (SERVER_NAME in servers or legacy) else "add eve-mcp"
+        new = dict(data)
+        kept = {k: v for k, v in servers.items() if k not in drop}
+        new[spec.servers_key] = kept if args.uninstall else {**kept, SERVER_NAME: entry}
         actions.append((f"{_label(f)}: {verb} (backup kept as .bak)",
                         lambda path=f.path, new=new: (_write(path, new), 0)[1]))
 

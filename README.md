@@ -39,8 +39,8 @@ version it was built for; install a newer bundle to update.
 
 **Command-line agents:**
 ```
-claude mcp add --scope user --transport stdio eve -- uvx eve-mcp@latest serve
-code --add-mcp "{\"name\":\"eve\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"eve-mcp@latest\",\"serve\"]}"
+claude mcp add --scope user --transport stdio eve-online -- uvx eve-mcp@latest serve
+code --add-mcp "{\"name\":\"eve-online\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"eve-mcp@latest\",\"serve\"]}"
 ```
 
 **Any other client** (e.g. Windsurf): add a local (stdio) server with command `uvx` and arguments
@@ -48,7 +48,7 @@ code --add-mcp "{\"name\":\"eve\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\
 ```json
 {
   "mcpServers": {
-    "eve": { "command": "uvx", "args": ["eve-mcp@latest", "serve"] }
+    "eve-online": { "command": "uvx", "args": ["eve-mcp@latest", "serve"] }
   }
 }
 ```

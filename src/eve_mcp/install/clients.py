@@ -18,7 +18,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Callable, Literal, Mapping
 
-SERVER_NAME = "eve"
+# "eve-online", not "eve": agents pick tools partly by the server's name, and a bare "eve" is ambiguous.
+SERVER_NAME = "eve-online"
+LEGACY_NAMES = ("eve",)  # earlier name; replaced only when the entry is recognisably eve-mcp
 
 
 @dataclass(frozen=True)
