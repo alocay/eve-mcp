@@ -35,12 +35,22 @@ def test_bundle_runs_this_release_via_uv():
     assert "main([\"serve\"])" in (ROOT / "mcpb" / "src" / "server.py").read_text(encoding="utf-8")
 
 
-def test_release_workflow_checks_tag_and_uses_trusted_publishing():
+def test_release_workflow_runs_from_button_and_uses_trusted_publishing():
     wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-    assert "tags:" in wf and "v*" in wf
+    assert "workflow_dispatch:" in wf and "tags:" not in wf  # started from the Actions tab, not by pushing a tag
+    for part in ("none", "patch", "minor", "major"):
+        assert f"- {part}" in wf
+    assert "scripts/bump_version.py" in wf and "refs/heads/main" in wf
     assert "id-token: write" in wf and "pypa/gh-action-pypi-publish@release/v1" in wf
     assert "mcp-publisher login github-oidc" in wf and "mcpb pack" in wf
-    assert "__version__" in wf  # tag must equal the package version
+
+
+def test_release_tags_only_after_approval():
+    """The tag and version commit are pushed in the approved pypi job, before publishing: a rejected run leaves nothing."""
+    wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
+    pypi_job = wf.split("\n  pypi:\n")[1].split("\n  bundle:\n")[0]
+    assert "environment: pypi" in pypi_job
+    assert pypi_job.index("git push") < pypi_job.index("pypa/gh-action-pypi-publish")
 
 
 def test_ci_runs_on_three_oses():

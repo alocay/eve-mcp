@@ -207,9 +207,11 @@ Terminal commands: `eve-online-mcp login`, `eve-online-mcp whoami`, `eve-online-
 
 Live smoke test against real ESI (public tools only, no login needed): `python scripts/smoke.py --public`.
 
-**Releasing:** bump `__version__` in `src/eve_mcp/__init__.py` and the versions in `server.json` and
-`mcpb/` (a test checks they agree), then push a tag `vX.Y.Z`. The release workflow publishes to PyPI,
-attaches the `.mcpb` bundle to the GitHub release, and updates the MCP Registry entry.
+**Releasing:** on GitHub, Actions → Release → Run workflow (on `main`), and pick the version bump
+(`none` releases the current version). It sets the version everywhere (`scripts/bump_version.py`), runs
+the tests and builds, then waits for approval in the `pypi` environment. Once approved it commits the
+version to `main`, tags `vX.Y.Z`, publishes to PyPI, attaches the `.mcpb` bundle to the GitHub release,
+and updates the MCP Registry entry.
 
 ### Hosted mode (not built)
 
