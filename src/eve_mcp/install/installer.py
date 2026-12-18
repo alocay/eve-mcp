@@ -32,7 +32,9 @@ class Found:
     path: Path | None = None  # json clients: the config file (may not exist yet)
 
 
-def server_args(version: str | None) -> list[str]:
+def server_args(version: str | None, source: str | None = None) -> list[str]:
+    if source:  # an unpublished build (wheel path, git URL): for testing before a release
+        return ["--from", source, "eve-mcp", "serve"]
     return [f"eve-mcp=={version}" if version else "eve-mcp@latest", "serve"]
 
 
@@ -88,11 +90,17 @@ def run_install(
     p = argparse.ArgumentParser(prog="eve-mcp install", description="Add eve-mcp to your MCP clients")
     p.add_argument("--client", action="append", help="only this client (repeatable): "
                    + ", ".join(c.key for c in CLIENTS))
-    p.add_argument("--version", help="pin this eve-mcp version instead of always running the latest")
+    which_build = p.add_mutually_exclusive_group()
+    which_build.add_argument("--version", help="pin this eve-mcp version instead of always running the latest")
+    which_build.add_argument("--from", dest="source", metavar="SOURCE",
+                             help="run eve-mcp from this wheel/path/git URL instead of PyPI (testing unreleased builds)")
     p.add_argument("--yes", action="store_true", help="apply without asking")
     p.add_argument("--list", action="store_true", help="only show which clients were found")
     p.add_argument("--uninstall", action="store_true", help="remove eve-mcp from the clients instead")
-    args = p.parse_args(argv)
+    try:
+        args = p.parse_args(argv)
+    except SystemExit as exc:  # argparse error or --help
+        return int(exc.code or 0)
 
     platform = platform or sys.platform
     env = os.environ if env is None else env
@@ -109,7 +117,7 @@ def run_install(
     if not found:
         say("No supported MCP client found" + (f" for {', '.join(args.client)}." if args.client else "."))
         say("Supported: " + ", ".join(c.display_name for c in CLIENTS) + ". For other clients, add this server:")
-        say(f'  command: uvx   args: {json.dumps(server_args(args.version))}')
+        say(f'  command: uvx   args: {json.dumps(server_args(args.version, args.source))}')
         return 1
 
     if args.list:
@@ -128,7 +136,7 @@ def run_install(
         if not uvx:
             say(UV_HINT)
             return 1
-    entry_args = server_args(args.version)
+    entry_args = server_args(args.version, args.source)
     entry = {"command": uvx, "args": entry_args}
 
     # Build the plan.

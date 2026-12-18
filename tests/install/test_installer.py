@@ -145,3 +145,18 @@ def test_cli_reinstall_replaces_entry_and_reports_failures(tmp_path):
     bad.runner = lambda cmd: 1
     assert bad("--client", "claude-code", "--yes") == 1
     assert "failed" in bad.out.getvalue().lower() and "claude mcp add" in bad.out.getvalue()
+
+
+def test_from_source_for_testing_unpublished_builds(tmp_path):
+    e = Env(tmp_path, tools=("uvx", "claude"))
+    p = e.desktop("{}")
+    wheel = str(tmp_path / "eve_mcp-0.1.0-py3-none-any.whl")
+    assert e("--from", wheel, "--yes") == 0
+    assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"]["eve"]["args"] == ["--from", wheel, "eve-mcp", "serve"]
+    assert e.ran[-1][-5:] == ["/u/bin/uvx", "--from", wheel, "eve-mcp", "serve"]
+
+
+def test_from_and_version_are_exclusive(tmp_path):
+    e = Env(tmp_path)
+    e.desktop("{}")
+    assert e("--from", "x.whl", "--version", "1.0.0", "--yes") == 2
