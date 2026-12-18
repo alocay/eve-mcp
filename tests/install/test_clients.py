@@ -16,11 +16,11 @@ def test_every_json_client_has_paths_for_each_platform():
 
 
 def test_cli_clients():
-    assert by_key("claude-code").cli_add("uvx", ["eve-mcp@latest", "serve"]) == [
-        "claude", "mcp", "add", "--scope", "user", "--transport", "stdio", "eve-online", "--", "uvx", "eve-mcp@latest", "serve",
+    assert by_key("claude-code").cli_add("uvx", ["eve-online-mcp@latest", "serve"]) == [
+        "claude", "mcp", "add", "--scope", "user", "--transport", "stdio", "eve-online", "--", "uvx", "eve-online-mcp@latest", "serve",
     ]
     assert by_key("claude-code").cli_remove() == ["claude", "mcp", "remove", "eve-online", "--scope", "user"]
-    add = by_key("vscode").cli_add("uvx", ["eve-mcp@latest", "serve"])
+    add = by_key("vscode").cli_add("uvx", ["eve-online-mcp@latest", "serve"])
     assert add[:2] == ["code", "--add-mcp"]
     assert '"name": "eve-online"' in add[2] and '"type": "stdio"' in add[2] and '"command": "uvx"' in add[2]
 

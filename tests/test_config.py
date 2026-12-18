@@ -81,14 +81,14 @@ def test_defaults_without_config_file(tmp_path):
 
     cfg = load_config(tmp_path / "none.toml")
     assert cfg.effective_client_id() == DEFAULT_CLIENT_ID
-    assert cfg.user_agent() == "eve-mcp/0.1 (+https://github.com/alocay/eve-mcp)"
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (+https://github.com/alocay/eve-mcp)"
 
 
 def test_user_agent_with_character_and_contact(tmp_path):
     cfg = load_config(write(tmp_path, FULL))
-    assert cfg.user_agent() == "eve-mcp/0.1 (me@x.com; character:Dexter Roark)"
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (me@x.com; character:Dexter Roark)"
     cfg.user_agent_contact = None
-    assert cfg.user_agent() == "eve-mcp/0.1 (+https://github.com/alocay/eve-mcp; character:Dexter Roark)"
+    assert cfg.user_agent() == "eve-online-mcp/0.1 (+https://github.com/alocay/eve-mcp; character:Dexter Roark)"
 
 
 def test_client_id_override_order(tmp_path, monkeypatch):

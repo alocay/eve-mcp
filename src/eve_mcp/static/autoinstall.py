@@ -35,9 +35,9 @@ def unavailable_message(state: SdeState | None) -> str:
     if state is not None and state.status == "failed":
         return (
             f"Game data download failed ({state.detail}); it will retry next start, "
-            "or run `eve-mcp sde update` in a terminal."
+            "or run `eve-online-mcp sde update` in a terminal."
         )
-    return "Game data not installed: run `eve-mcp sde update` in a terminal."
+    return "Game data not installed: run `eve-online-mcp sde update` in a terminal."
 
 
 def acquire_lock(path: Path):

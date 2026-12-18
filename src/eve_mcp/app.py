@@ -20,7 +20,7 @@ EVE Online's login page in their browser; then call `check_login`, which waits f
 def build_app(services: Services, lifespan=None) -> MCPServer:
     kwargs = {"lifespan": lifespan} if lifespan is not None else {}
     mcp = MCPServer(
-        "eve-mcp",
+        "eve-online-mcp",
         title="EVE Online",
         description="Read-only EVE Online (the game) data for your characters and the markets, via CCP's ESI",
         version=__version__,

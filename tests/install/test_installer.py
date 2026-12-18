@@ -46,7 +46,7 @@ def test_adds_entry_keeps_other_keys_and_backs_up(tmp_path):
     original = p.read_bytes()
     assert e("--client", "claude-desktop", "--yes") == 0
     data = json.loads(p.read_text(encoding="utf-8"))
-    assert data["mcpServers"]["eve-online"] == {"command": UVX, "args": ["eve-mcp@latest", "serve"]}
+    assert data["mcpServers"]["eve-online"] == {"command": UVX, "args": ["eve-online-mcp@latest", "serve"]}
     assert data["preferences"] == ORIG["preferences"] and data["mcpServers"]["other"] == {"command": "o"}
     assert Path(str(p) + ".bak").read_bytes() == original
 
@@ -55,7 +55,7 @@ def test_version_pin(tmp_path):
     e = Env(tmp_path)
     p = e.desktop("{}")
     assert e("--client", "claude-desktop", "--version", "1.2.3", "--yes") == 0
-    assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"]["eve-online"]["args"] == ["eve-mcp==1.2.3", "serve"]
+    assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"]["eve-online"]["args"] == ["eve-online-mcp==1.2.3", "serve"]
 
 
 def test_creates_config_when_client_folder_exists(tmp_path):
@@ -73,7 +73,7 @@ def test_refuses_invalid_or_commented_json(tmp_path):
     assert e("--client", "claude-desktop", "--yes") == 1
     assert p.read_text(encoding="utf-8") == text
     out = e.out.getvalue()
-    assert "not plain JSON" in out and '"eve-online"' in out and "eve-mcp@latest" in out
+    assert "not plain JSON" in out and '"eve-online"' in out and "eve-online-mcp@latest" in out
 
 
 def test_existing_entry_replaced_only_with_confirmation(tmp_path):
@@ -104,7 +104,7 @@ def test_uninstall_removes_only_eve(tmp_path):
 def test_cli_clients_run_commands_only_with_yes(tmp_path):
     e = Env(tmp_path, tools=("uvx", "claude", "code"))
     assert e("--client", "claude-code") == 0 and e.ran == []
-    assert "claude mcp add --scope user --transport stdio eve-online -- /u/bin/uvx eve-mcp@latest serve" in e.out.getvalue()
+    assert "claude mcp add --scope user --transport stdio eve-online -- /u/bin/uvx eve-online-mcp@latest serve" in e.out.getvalue()
     assert e("--client", "claude-code", "--client", "vscode", "--yes") == 0
     # run by the resolved path: on Windows `code` is a .cmd shim that a bare name would not start
     assert [c[:3] for c in e.ran] == [
@@ -139,7 +139,7 @@ def test_cli_reinstall_replaces_entry_and_reports_failures(tmp_path):
     assert e("--client", "claude-code", "--version", "1.2.3", "--yes") == 0
     # remove any existing "eve" first (its failure is fine), then add the new entry
     assert e.ran[0] == ["/u/bin/claude", "mcp", "remove", "eve-online", "--scope", "user"]
-    assert e.ran[1][:3] == ["/u/bin/claude", "mcp", "add"] and "eve-mcp==1.2.3" in e.ran[1]
+    assert e.ran[1][:3] == ["/u/bin/claude", "mcp", "add"] and "eve-online-mcp==1.2.3" in e.ran[1]
 
     bad = Env(tmp_path, tools=("uvx", "claude"))
     bad.runner = lambda cmd: 1
@@ -152,8 +152,8 @@ def test_from_source_for_testing_unpublished_builds(tmp_path):
     p = e.desktop("{}")
     wheel = str(tmp_path / "eve_mcp-0.1.0-py3-none-any.whl")
     assert e("--from", wheel, "--yes") == 0
-    assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"]["eve-online"]["args"] == ["--from", wheel, "eve-mcp", "serve"]
-    assert e.ran[-1][-5:] == ["/u/bin/uvx", "--from", wheel, "eve-mcp", "serve"]
+    assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"]["eve-online"]["args"] == ["--from", wheel, "eve-online-mcp", "serve"]
+    assert e.ran[-1][-5:] == ["/u/bin/uvx", "--from", wheel, "eve-online-mcp", "serve"]
 
 
 def test_from_and_version_are_exclusive(tmp_path):
@@ -181,7 +181,7 @@ def test_uses_clear_name_and_replaces_our_old_eve_entry(tmp_path):
     p = e.desktop(json.dumps({"mcpServers": {"eve": old_ours}}))
     assert e("--client", "claude-desktop", "--yes") == 0
     servers = json.loads(p.read_text(encoding="utf-8"))["mcpServers"]
-    assert list(servers) == ["eve-online"] and servers["eve-online"]["args"] == ["eve-mcp@latest", "serve"]
+    assert list(servers) == ["eve-online"] and servers["eve-online"]["args"] == ["eve-online-mcp@latest", "serve"]
 
 
 def test_foreign_eve_entry_is_left_alone(tmp_path):

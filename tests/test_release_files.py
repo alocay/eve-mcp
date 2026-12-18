@@ -8,7 +8,7 @@ from pathlib import Path
 from eve_mcp import __version__
 
 ROOT = Path(__file__).parent.parent
-NAME = "io.github.alocay/eve-mcp"
+NAME = "io.github.alocay/eve-online-mcp"
 
 
 def test_server_json_matches_package():
@@ -17,7 +17,7 @@ def test_server_json_matches_package():
     assert s["name"] == NAME and s["version"] == __version__
     assert len(s["description"]) <= 100
     (pkg,) = s["packages"]
-    assert pkg == {"registryType": "pypi", "identifier": "eve-mcp", "version": __version__, "transport": {"type": "stdio"}}
+    assert pkg == {"registryType": "pypi", "identifier": "eve-online-mcp", "version": __version__, "transport": {"type": "stdio"}}
 
 
 def test_readme_has_mcp_name_marker():
@@ -31,7 +31,7 @@ def test_bundle_runs_this_release_via_uv():
     assert m["server"]["mcp_config"]["args"] == ["run", "--directory", "${__dirname}", "src/server.py"]
     assert m["author"]["name"] and len(m["description"]) <= 100
     deps = tomllib.loads((ROOT / "mcpb" / "pyproject.toml").read_text(encoding="utf-8"))["project"]["dependencies"]
-    assert deps == [f"eve-mcp=={__version__}"]
+    assert deps == [f"eve-online-mcp=={__version__}"]
     assert "main([\"serve\"])" in (ROOT / "mcpb" / "src" / "server.py").read_text(encoding="utf-8")
 
 
@@ -53,3 +53,11 @@ def test_release_refuses_placeholder_client_id():
     """A release must ship the real shared app's client ID, or every user's login would fail."""
     wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
     assert "DEFAULT_CLIENT_ID == config.PLACEHOLDER_CLIENT_ID" in wf
+
+
+def test_package_and_commands_named_eve_online_mcp():
+    py = tomllib.loads((ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    assert py["project"]["name"] == "eve-online-mcp"
+    assert py["project"]["scripts"] == {"eve-online-mcp": "eve_mcp.__main__:main", "eve-mcp": "eve_mcp.__main__:main"}
+    m = json.loads((ROOT / "mcpb" / "manifest.json").read_text(encoding="utf-8"))
+    assert m["name"] == "eve-online-mcp"

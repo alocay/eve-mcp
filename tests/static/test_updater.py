@@ -71,7 +71,7 @@ async def test_check_stale_notice(tmp_path):
     respx.get(INDEX_URL).mock(return_value=httpx.Response(200, json=index(3999999)))
     async with httpx.AsyncClient() as http:
         notice = await check_stale(http, repo)
-    assert notice == "Game data outdated (build 3857798, latest 3999999): run `eve-mcp sde update` in a terminal"
+    assert notice == "Game data outdated (build 3857798, latest 3999999): run `eve-online-mcp sde update` in a terminal"
     respx.get(INDEX_URL).mock(return_value=httpx.Response(200, json=index(3857798)))
     async with httpx.AsyncClient() as http:
         assert await check_stale(http, repo) is None

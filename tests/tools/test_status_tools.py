@@ -9,7 +9,7 @@ async def test_server_status_reports_folder_and_characters(app, services):
     services.data_dir = Path("/data/eve-mcp")
     services.token_storage = "system credential store (keyring)"
     out = await call(app, "server_status")
-    assert f"eve-mcp {__version__}" in out
+    assert f"eve-online-mcp {__version__}" in out
     assert str(Path("/data/eve-mcp")) in out
     assert "Dexter Roark (2112000001)" in out
     assert "system credential store (keyring)" in out

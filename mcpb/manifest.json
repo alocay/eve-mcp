@@ -1,6 +1,6 @@
 {
   "manifest_version": "0.4",
-  "name": "eve-mcp",
+  "name": "eve-online-mcp",
   "display_name": "EVE Online (ESI)",
   "version": "0.1.0",
   "description": "Read-only EVE Online data: your assets, wallet, orders, industry jobs, plus market prices",

@@ -81,7 +81,7 @@ class Config:
         if self.default_character:
             parts.append(f"character:{self.default_character}")
         major_minor = ".".join(__version__.split(".")[:2])
-        return f"eve-mcp/{major_minor} ({'; '.join(parts)})"
+        return f"eve-online-mcp/{major_minor} ({'; '.join(parts)})"
 
 
 

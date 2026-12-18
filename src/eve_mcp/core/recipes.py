@@ -10,7 +10,7 @@ from eve_mcp.core.names import AmbiguousName, Named, UnknownName
 from eve_mcp.services import Services
 from eve_mcp.static.repository import BlueprintInfo
 
-NOT_INSTALLED = "Game data not installed: run `eve-mcp sde update` in a terminal."
+NOT_INSTALLED = "Game data not installed: run `eve-online-mcp sde update` in a terminal."
 
 
 class StaticMissing(ValueError):

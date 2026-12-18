@@ -1,4 +1,4 @@
-"""`eve-mcp install`: add (or remove) the eve server in the MCP clients found on this computer.
+"""`eve-online-mcp install`: add (or remove) the eve server in the MCP clients found on this computer.
 
 Safety rules: show the plan first and change nothing without confirmation (--yes or an interactive "y");
 back up every file before changing it; only edit files that are plain JSON; touch only the "eve" entry.
@@ -19,7 +19,7 @@ from typing import Callable, Mapping, TextIO
 from eve_mcp.install.clients import CLIENTS, LEGACY_NAMES, SERVER_NAME, ClientSpec, config_candidates
 
 UV_HINT = (
-    "eve-mcp runs through uv, which was not found. Install it first:\n"
+    "eve-online-mcp runs through uv, which was not found. Install it first:\n"
     "  Windows:       powershell -ExecutionPolicy ByPass -c \"irm https://astral.sh/uv/install.ps1 | iex\"\n"
     "  macOS / Linux: curl -LsSf https://astral.sh/uv/install.sh | sh\n"
     "Then open a new terminal and run this again."
@@ -34,8 +34,8 @@ class Found:
 
 def server_args(version: str | None, source: str | None = None) -> list[str]:
     if source:  # an unpublished build (wheel path, git URL): for testing before a release
-        return ["--from", source, "eve-mcp", "serve"]
-    return [f"eve-mcp=={version}" if version else "eve-mcp@latest", "serve"]
+        return ["--from", source, "eve-online-mcp", "serve"]
+    return [f"eve-online-mcp=={version}" if version else "eve-online-mcp@latest", "serve"]
 
 
 def detect(platform: str, env: Mapping[str, str], home: Path, which: Callable[[str], str | None]) -> list[Found]:
@@ -74,7 +74,7 @@ def _write(path: Path, data: dict) -> None:
 def _ours(entry) -> bool:
     """Is this server entry eve-mcp (as opposed to some other product someone named "eve")?"""
     text = json.dumps(entry)
-    return "eve-mcp" in text or "eve_mcp" in text
+    return "eve-online-mcp" in text or "eve-mcp" in text or "eve_mcp" in text
 
 
 def _label(f: Found) -> str:
@@ -96,7 +96,7 @@ def run_install(
     ask: Callable[[str], str] = input,
     out: TextIO | None = None,
 ) -> int:
-    p = argparse.ArgumentParser(prog="eve-mcp install", description="Add eve-mcp to your MCP clients")
+    p = argparse.ArgumentParser(prog="eve-online-mcp install", description="Add eve-online-mcp to your MCP clients")
     p.add_argument("--client", action="append", help="only this client (repeatable): "
                    + ", ".join(c.key for c in CLIENTS))
     which_build = p.add_mutually_exclusive_group()

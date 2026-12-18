@@ -71,7 +71,7 @@ def test_version_flag(capsys):
     with pytest.raises(SystemExit) as e:
         main(["--version"])
     assert e.value.code == 0
-    assert capsys.readouterr().out.strip() == f"eve-mcp {__version__}"
+    assert capsys.readouterr().out.strip() == f"eve-online-mcp {__version__}"
 
 
 def test_no_subcommand_means_serve(monkeypatch):

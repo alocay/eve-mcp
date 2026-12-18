@@ -19,10 +19,10 @@ from eve_mcp.config import Config
 
 log = logging.getLogger(__name__)
 
-LOGIN_HINT = "ask me to log you in again (or run `eve-mcp login` in a terminal)"
+LOGIN_HINT = "ask me to log you in again (or run `eve-online-mcp login` in a terminal)"
 NOT_LOGGED_IN = (
     "Not logged in yet. Ask me to log you in: I will open EVE's login page in your browser "
-    "(or run `eve-mcp login` in a terminal)."
+    "(or run `eve-online-mcp login` in a terminal)."
 )
 REFRESH_MARGIN = 60.0
 

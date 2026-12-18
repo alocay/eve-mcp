@@ -3,7 +3,7 @@ requires = ["hatchling"]
 build-backend = "hatchling.build"
 
 [project]
-name = "eve-mcp"
+name = "eve-online-mcp"
 dynamic = ["version"]
 description = "Local read-only MCP server for EVE Online ESI (industry, trading, market data)"
 readme = "README.md"
@@ -22,7 +22,8 @@ path = "src/eve_mcp/__init__.py"
 dev = ["pytest>=8", "pytest-asyncio>=0.24", "respx>=0.21"]
 
 [project.scripts]
-eve-mcp = "eve_mcp.__main__:main"
+eve-online-mcp = "eve_mcp.__main__:main"
+eve-mcp = "eve_mcp.__main__:main"  # short alias
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/eve_mcp"]

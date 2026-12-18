@@ -1,6 +1,6 @@
-# eve-mcp
+# eve-online-mcp
 
-<!-- mcp-name: io.github.alocay/eve-mcp -->
+<!-- mcp-name: io.github.alocay/eve-online-mcp -->
 
 A local, **read-only** [MCP](https://modelcontextprotocol.io) server that lets your AI agent see your
 EVE Online character's assets, blueprints, wallet, market orders, industry jobs and more, plus public
@@ -12,16 +12,18 @@ market data, through CCP's official ESI API.
 - Every ID in its output comes with a name (`Tritanium (34)`), so your agent never has to look things up.
 - Works with any MCP client that runs local servers: Claude Desktop, Claude Code, Cursor, VS Code and others.
 
+Unofficial community tool: not affiliated with or endorsed by CCP Games. EVE Online and ESI are CCP's.
+
 ## Quick start
 
-1. **Install uv** (once). It runs eve-mcp and keeps it up to date.
+1. **Install uv** (once). It runs eve-online-mcp and keeps it up to date.
    - Windows (PowerShell): `powershell -ExecutionPolicy ByPass -c "irm https://astral.sh/uv/install.ps1 | iex"`
    - macOS / Linux: `curl -LsSf https://astral.sh/uv/install.sh | sh`
 
    Then open a new terminal.
-2. **Add eve-mcp to your MCP clients:**
+2. **Add eve-online-mcp to your MCP clients:**
    ```
-   uvx eve-mcp install
+   uvx eve-online-mcp install
    ```
    It finds Claude Desktop, Claude Code, Cursor and VS Code, shows what it will change, and asks
    before changing anything. Restart your client afterwards.
@@ -33,22 +35,22 @@ it say so until it's ready.
 
 ## Other ways to install
 
-**Claude Desktop bundle.** Download `eve-mcp-<version>.mcpb` from the
+**Claude Desktop bundle.** Download `eve-online-mcp-<version>.mcpb` from the
 [latest release](https://github.com/alocay/eve-mcp/releases/latest) and open it. The bundle runs the
 version it was built for; install a newer bundle to update.
 
 **Command-line agents:**
 ```
-claude mcp add --scope user --transport stdio eve-online -- uvx eve-mcp@latest serve
-code --add-mcp "{\"name\":\"eve-online\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"eve-mcp@latest\",\"serve\"]}"
+claude mcp add --scope user --transport stdio eve-online -- uvx eve-online-mcp@latest serve
+code --add-mcp "{\"name\":\"eve-online\",\"type\":\"stdio\",\"command\":\"uvx\",\"args\":[\"eve-online-mcp@latest\",\"serve\"]}"
 ```
 
 **Any other client** (e.g. Windsurf): add a local (stdio) server with command `uvx` and arguments
-`eve-mcp@latest serve`. In most JSON configs that looks like:
+`eve-online-mcp@latest serve`. In most JSON configs that looks like:
 ```json
 {
   "mcpServers": {
-    "eve-online": { "command": "uvx", "args": ["eve-mcp@latest", "serve"] }
+    "eve-online": { "command": "uvx", "args": ["eve-online-mcp@latest", "serve"] }
   }
 }
 ```
@@ -56,8 +58,8 @@ If the client can't find `uvx`, use its full path (`where uvx` on Windows, `whic
 
 ## Updates
 
-Installs run `eve-mcp@latest`, so your client picks up new versions when it starts. To stay on one
-version instead: `uvx eve-mcp install --version 0.2.0`. To remove eve-mcp: `uvx eve-mcp install --uninstall`.
+Installs run `eve-online-mcp@latest`, so your client picks up new versions when it starts. To stay on one
+version instead: `uvx eve-online-mcp install --version 0.2.0`. To remove eve-online-mcp: `uvx eve-online-mcp install --uninstall`.
 
 ## Privacy and what it can see
 
@@ -87,7 +89,7 @@ When you log in, EVE asks you to approve these read-only permissions:
   Manager, macOS Keychain, or the Secret Service on Linux). If none is available, it goes in a file only
   your user can read. It is never printed or logged.
 - The server talks only to CCP: `login.eveonline.com`, `esi.evetech.net` and `sde.evetech.net`.
-- Ask your agent to **log you out**, or run `uvx eve-mcp logout`, to delete the stored login. You can
+- Ask your agent to **log you out**, or run `uvx eve-online-mcp logout`, to delete the stored login. You can
   also revoke access any time at <https://community.eveonline.com/support/third-party-applications/>.
 
 Your data folder (settings, game data, fallback token file):
@@ -162,7 +164,7 @@ characters, where logins are stored, game data state, and the last login result.
 
 - **eve doesn't show up in your client:** restart the client after installing. Check the client's MCP
   log (most clients capture each server's stderr; the server logs there only). If it says `uvx` was not
-  found, run `uvx eve-mcp install` again (it writes uvx's full path), or put the full path in the config.
+  found, run `uvx eve-online-mcp install` again (it writes uvx's full path), or put the full path in the config.
 - **"Not logged in yet"**: ask your agent to log you in.
 - **"Login expired or missing for <name>"**: log in again (happens if you changed your password,
   revoked the app, or haven't used it in a long time).
@@ -171,8 +173,8 @@ characters, where logins are stored, game data state, and the last login result.
 - **The login page shows an error, or nothing happens after approving:** ask again; the link works for
   5 minutes. `server_status` shows the last login error.
 - **"Game data is downloading"**: wait a minute. **"Game data download failed"**: it retries on the next
-  start, or run `uvx eve-mcp sde update` in a terminal.
-- **"Game data outdated"**: run `uvx eve-mcp sde update`. If the server is running, the new data is
+  start, or run `uvx eve-online-mcp sde update` in a terminal.
+- **"Game data outdated"**: run `uvx eve-online-mcp sde update`. If the server is running, the new data is
   applied the next time it starts.
 - **"Structure <id> (no access)" / "No market access"**: your character has no docking/market access
   to that citadel.
@@ -200,8 +202,8 @@ Run your checkout from a client by pointing it at the venv's Python with argumen
 callback `http://localhost:8765/callback` and the scopes in the table above, then set its Client ID as
 `client_id` in `config.toml` or `EVE_MCP_CLIENT_ID`. No secret key is needed: login uses PKCE.
 
-Terminal commands: `eve-mcp login`, `eve-mcp whoami`, `eve-mcp logout`, `eve-mcp sde update|status`,
-`eve-mcp install`, `eve-mcp --version`.
+Terminal commands: `eve-online-mcp login`, `eve-online-mcp whoami`, `eve-online-mcp logout`, `eve-online-mcp sde update|status`,
+`eve-online-mcp install`, `eve-online-mcp --version`.
 
 Live smoke test against real ESI (public tools only, no login needed): `python scripts/smoke.py --public`.
 

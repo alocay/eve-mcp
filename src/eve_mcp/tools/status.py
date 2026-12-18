@@ -14,7 +14,7 @@ def register(mcp, svc: Services) -> None:
         Use it when something seems off (e.g. "not logged in" unexpectedly)."""
         chars = svc.provider.list_characters()
         lines = [
-            f"eve-mcp {__version__}",
+            f"eve-online-mcp {__version__}",
             f"Data folder: {svc.data_dir or 'unknown'}",
             f"Token storage: {svc.token_storage or 'unknown'}",
             "Characters: " + (", ".join(f"{c.name} ({c.id})" for c in chars) if chars else "none logged in"),

@@ -74,7 +74,7 @@ async def test_reprocessing_yield(app, static):
 
 async def test_static_missing_message(app, esi_mock):
     out = await call(app, "get_blueprint_materials", blueprint="Rifter")
-    assert "Game data not installed: run `eve-mcp sde update` in a terminal." in out
+    assert "Game data not installed: run `eve-online-mcp sde update` in a terminal." in out
 
 
 async def test_assets_category_filter_and_volume(app, static, esi_mock):
@@ -101,4 +101,4 @@ async def test_static_tool_says_failed(app, services):
     services.static = None
     services.sde_state = SdeState("failed", "HTTP 503")
     out = await call(app, "get_blueprint_materials", blueprint="Rifter Blueprint")
-    assert "Game data download failed (HTTP 503)" in out and "eve-mcp sde update" in out
+    assert "Game data download failed (HTTP 503)" in out and "eve-online-mcp sde update" in out

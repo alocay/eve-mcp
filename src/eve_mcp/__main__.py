@@ -50,7 +50,7 @@ async def _whoami(cfg, offline: bool) -> int:
     print(f"Config: {cfg.path}")
     print(f"Token storage: {getattr(store, 'kind', type(store).__name__)}")
     if not cfg.characters:
-        print("No characters logged in. Run `eve-mcp login`.")
+        print("No characters logged in. Run `eve-online-mcp login`.")
         return 0
     for c in cfg.characters:
         default = " [default]" if cfg.default_character == c.name else ""
@@ -91,8 +91,8 @@ def main(argv: list[str] | None = None) -> int:
 
         return installer.run_install(argv[1:])
 
-    parser = argparse.ArgumentParser(prog="eve-mcp", description="Read-only EVE ESI MCP server")
-    parser.add_argument("--version", action="version", version=f"eve-mcp {__version__}")
+    parser = argparse.ArgumentParser(prog="eve-online-mcp", description="Read-only EVE Online (ESI) MCP server")
+    parser.add_argument("--version", action="version", version=f"eve-online-mcp {__version__}")
     sub = parser.add_subparsers(dest="cmd")
     p_login = sub.add_parser("login", help="log in a character via EVE SSO (opens browser)")
     p_login.add_argument("--no-browser", action="store_true", help="print the URL instead of opening a browser")
@@ -101,14 +101,14 @@ def main(argv: list[str] | None = None) -> int:
     p_logout.add_argument("--character")
     p_who = sub.add_parser("whoami", help="show configured characters and granted scopes")
     p_who.add_argument("--offline", action="store_true", help="do not contact EVE SSO")
-    sub.add_parser("install", help="add eve-mcp to your MCP clients (see: eve-mcp install --help)")
+    sub.add_parser("install", help="add eve-mcp to your MCP clients (see: eve-online-mcp install --help)")
     p_serve = sub.add_parser("serve", help="run the MCP server")
     p_serve.add_argument("--transport", choices=["stdio", "http"], default="stdio")
     p_sde = sub.add_parser("sde", help="static data (SDE) commands")
     p_sde.add_argument("action", choices=["update", "status"])
     p_serve.add_argument("--log-level", default="INFO")
     args = parser.parse_args(argv)
-    if args.cmd is None:  # `uvx eve-mcp` with no command runs the server
+    if args.cmd is None:  # `uvx eve-online-mcp` with no command runs the server
         args = parser.parse_args(["serve"])
 
     configure_logging("WARNING" if args.cmd != "serve" else args.log_level)

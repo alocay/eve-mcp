@@ -1,4 +1,4 @@
-"""MCP clients that `eve-mcp install` knows how to configure.
+"""MCP clients that `eve-online-mcp install` knows how to configure.
 
 Formats checked against each client's official docs on 2026-12-18:
 - Claude Desktop: modelcontextprotocol.io/docs/develop/connect-local-servers ("mcpServers"); the Microsoft
