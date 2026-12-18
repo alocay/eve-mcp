@@ -13,8 +13,10 @@ INSTRUCTIONS = """Read-only access to an EVE Online character's assets, wallet, 
 industry jobs, fittings and more, plus public market data and static blueprint data.
 Names or IDs are accepted everywhere; every ID in output is shown with its name.
 Authenticated tools take an optional `character` (defaults to the configured character).
-When the user asks to log in to EVE (or a tool says they are not logged in), call `login`: it opens
-EVE Online's login page in their browser; then call `check_login`, which waits for them to finish. Nothing here can change anything in game."""
+When the user asks to log in to EVE, call `login`: it opens EVE Online's login page in their browser;
+then call `check_login`, which waits for them to finish. If a tool says they are not logged in, ask the user
+whether to log in now before calling `login`, rather than opening their browser unasked.
+Nothing here can change anything in game."""
 
 
 def build_app(services: Services, lifespan=None) -> MCPServer:

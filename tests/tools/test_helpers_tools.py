@@ -84,3 +84,10 @@ def test_server_identifies_as_eve_online(services):
     app = build_app(services)
     assert app.title == "EVE Online" and "EVE Online" in (app.description or "")
     assert app.version == __version__
+
+
+async def test_agent_asks_before_opening_login_page_unprompted(app):
+    """A tool failing for lack of login must not open a browser tab the user did not ask for."""
+    text = " ".join((app.instructions or "").split())
+    assert "or a tool says they are not logged in), call `login`" not in text
+    assert "not logged in, ask the user whether to log in" in text
