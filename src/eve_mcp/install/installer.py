@@ -211,7 +211,12 @@ def run_install(
         if not is_tty:
             say("Nothing changed. Run again with --yes to apply.")
             return 0
-        if ask("Apply these changes? [y/N] ").strip().lower() not in ("y", "yes"):
+        try:
+            answer = ask("Apply these changes? [y/N] ")
+        except EOFError:  # no input behind the "terminal" (e.g. NUL on Windows): treat as no
+            answer = ""
+            say()
+        if answer.strip().lower() not in ("y", "yes"):
             say("Nothing changed.")
             return 0
     failures = 0

@@ -193,3 +193,18 @@ def test_foreign_eve_entry_is_left_alone(tmp_path):
     assert servers["eve"] == foreign and "eve-online" in servers
     assert e("--uninstall", "--client", "claude-desktop", "--yes") == 0
     assert json.loads(p.read_text(encoding="utf-8"))["mcpServers"] == {"eve": foreign}
+
+
+def test_closed_input_at_prompt_changes_nothing(tmp_path):
+    # Windows reports NUL as a terminal, so the prompt can run with no input behind it.
+    e = Env(tmp_path, tty=True)
+    p = e.desktop("{}")
+
+    def eof(prompt):
+        raise EOFError
+
+    rc = run_install(
+        ["--client", "claude-desktop"], platform="linux", env={}, home=e.home, which=e.which, runner=e.runner,
+        quiet_runner=e.runner, is_tty=True, ask=eof, out=e.out,
+    )
+    assert rc == 0 and p.read_text(encoding="utf-8") == "{}" and "Nothing changed." in e.out.getvalue()
