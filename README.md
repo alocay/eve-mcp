@@ -119,7 +119,7 @@ accepted everywhere; `Jita 4-4`, `Amarr 8`, `Dodixie`, `Rens`, `Hek` and your st
 work as station names.
 
 **Account**
-- `login()`, `logout(character?)`, `list_characters()`, `server_status()`
+- `login()`, `check_login()` (waits for the browser login to finish), `logout(character?)`, `list_characters()`, `server_status()`
 
 **Character: trading**
 - `get_wallet_balance`, `get_wallet_journal(days=30)`, `get_transactions(days=30)`

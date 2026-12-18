@@ -128,3 +128,21 @@ def test_no_graphical_browser_returns_false(monkeypatch):
     monkeypatch.setattr(lm.shutil, "which", lambda name: None)
     monkeypatch.setattr(lm.subprocess, "Popen", lambda *a, **k: (_ for _ in ()).throw(AssertionError("no console browser")))
     assert lm.open_browser_quietly("https://x", platform="linux") is False
+
+
+async def test_wait_returns_when_login_completes(tmp_path):
+    port = free_port()
+    ob, _ = browser(port, delay=0.5)
+    lm, _ = manager(tmp_path, ob, port, timeout=10)
+    await lm.start()
+    state = await lm.wait(5)
+    assert state.status == "succeeded" and state.character == "Dexter Roark"
+
+
+async def test_wait_times_out_while_still_pending(tmp_path):
+    lm, _ = manager(tmp_path, lambda u: True, free_port(), timeout=10)
+    await lm.start()
+    state = await lm.wait(0.2)
+    assert state.status == "pending"
+    assert not lm._task.done()  # waiting must not cancel the login
+    await lm.cancel()

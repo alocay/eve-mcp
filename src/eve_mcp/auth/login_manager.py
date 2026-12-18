@@ -120,6 +120,17 @@ class LoginManager:
         else:
             self.state = LoginState("failed", error=str(exc) if isinstance(exc, SsoError) else type(exc).__name__)
 
+    async def wait(self, seconds: float) -> LoginState:
+        """Wait up to `seconds` for a pending login to finish; never cancels it."""
+        task = self._task
+        if task is not None and not task.done():
+            try:
+                await asyncio.wait_for(asyncio.shield(task), seconds)
+            except (asyncio.TimeoutError, Exception):  # noqa: BLE001 - the outcome is in self.state
+                pass
+            await asyncio.sleep(0)  # let the done-callback record the outcome
+        return self.state
+
     async def cancel(self) -> None:
         if self._task and not self._task.done():
             self._task.cancel()
